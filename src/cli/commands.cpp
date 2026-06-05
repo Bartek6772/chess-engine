@@ -117,7 +117,7 @@ void CLI::go(stringstream& stream) {
         int remaining_moves = max(20, 40 - board.history_ptr);
 
         int clock = board.whiteToMove() ? wtime : btime;
-        int inc = board.whiteToMove() ? wtime : btime;
+        int inc = board.whiteToMove() ? winc : binc;
 
         int target = (clock + (remaining_moves - 1) * inc) / remaining_moves;
         int hard_limit = clock / 5;
@@ -136,19 +136,17 @@ void CLI::go(stringstream& stream) {
 
     search_thread = thread([this, depth, time]() {
         auto result = current_search->findBestMove(depth, time);
-        if (!result.pv.empty()) {
-            cout << "bestmove " << result.best_move.toString() << endl;
-        }
+        cout << "bestmove " << result.best_move.toString() << endl;
     });
 }
 
 void CLI::stop(stringstream& stream) {
-    if (search_thread.joinable()) {
-        search_thread.join();
-    }
-
     if (current_search) {
         current_search->stop();
+    }
+
+    if (search_thread.joinable()) {
+        search_thread.join();
     }
 }
 
