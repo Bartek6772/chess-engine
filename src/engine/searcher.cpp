@@ -162,7 +162,6 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
 
     int best_eval = -INF;
     int alpha_original = alpha;
-    bool first_legal_move = true;
 
     for (int i = 0; i < moves.size(); i++) {
         if (stop_search) return 0;
@@ -175,8 +174,7 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
         }
 
         int eval = 0;
-        if (first_legal_move) {
-            first_legal_move = false;
+        if constexpr (node_type == ROOT || node_type == PV) {
             eval = -negamax<PV>(depth, ply + 1, -beta, -alpha);
         } else {
             eval = -negamax<NON_PV>(depth, ply + 1, -alpha - 1, -alpha);
@@ -286,6 +284,7 @@ void Searcher::scoreMoves(MoveList& moves, Move pv_move, int ply) {
 }
 
 SearchResult Searcher::findBestMove(int depth, int time) {
+    depth = std::min(depth, MaxSearchDepth);
     start_point = std::chrono::steady_clock::now();
     stats = SearchStats();
     stop_search = false;
@@ -294,20 +293,51 @@ SearchResult Searcher::findBestMove(int depth, int time) {
 
     MoveList initial_moves = MoveGenerator::generateLegalMoves(board);
     scoreMoves(initial_moves, Move(), 0);
-    partialSort(0, initial_moves);
+    Move panic_move = partialSort(0, initial_moves);
+    best_pv.push(panic_move);
 
-    depth = std::min(depth, MaxSearchDepth);
+    constexpr int DEFAULT_DELTA = 100;
 
     int best_score = 0;
     for (int current_depth = 1; current_depth <= depth; current_depth++) {
 
-        uint64_t nodes_before = stats.quiescence_nodes;
-        int score = negamax<ROOT>(current_depth, 0, -INF, INF);
-        stats.nodes += stats.quiescence_nodes - nodes_before;
+        int alpha = -INF;
+        int beta = INF;
+        int delta = DEFAULT_DELTA;
+
+        if (current_depth >= 3 && std::abs(best_score) < MATE_THRESHOLD) {
+            alpha = best_score - delta;
+            beta = best_score + delta;
+        }
+
+        int score = 0;
+        while (!stop_search) {
+            if (alpha < -INF) alpha = -INF;
+            if (beta > INF) beta = INF;
+
+            uint64_t nodes_before = stats.quiescence_nodes;
+            score = negamax<ROOT>(current_depth, 0, alpha, beta);
+            stats.nodes += stats.quiescence_nodes - nodes_before;
+
+            if (score <= alpha) {
+                beta = (alpha + beta) / 2;
+                alpha = alpha - delta;
+                delta *= 2;
+            } else if (score >= beta) {
+                alpha = (alpha + beta) / 2;
+                beta = beta + delta;
+                delta *= 2;
+            } else {
+                break;
+            }
+        }
 
         if (stop_search) break;
+        delta = DEFAULT_DELTA;
 
-        best_pv = pv_table[0];
+        if (pv_table[0].count > 0) {
+            best_pv = pv_table[0];
+        }
         best_score = score;
         stats.depth = current_depth;
 
@@ -330,7 +360,7 @@ SearchResult Searcher::findBestMove(int depth, int time) {
 
     std::vector<Move> pv(best_pv.moves.begin(), best_pv.moves.begin() + best_pv.count);
     return {
-        .best_move = pv.empty() ? initial_moves[0] : best_pv.moves[0],
+        .best_move = pv.empty() ? panic_move : best_pv.moves[0],
         .pv = pv,
         .stats = stats,
         .score = absolute_score,
