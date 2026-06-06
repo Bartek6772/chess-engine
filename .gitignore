@@ -12,3 +12,5 @@ benchmarks/config.json
 docs/todo.md
 engine_debug.log
 lamus/
+
+misc/env

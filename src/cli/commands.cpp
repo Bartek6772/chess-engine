@@ -88,8 +88,7 @@ void CLI::go(stringstream& stream) {
 
     stop(stream);
 
-    constexpr int BUFFER = 50;
-    constexpr int MINIMUM = 20;
+    constexpr int MINIMUM = 15;
     constexpr int ONE_HOUR = 60 * 60 * 1000;
 
     int depth = 0;
@@ -114,15 +113,10 @@ void CLI::go(stringstream& stream) {
     if (move_time != 0) {
         time = move_time;
     } else if (wtime != 0 || btime != 0) {
-        int remaining_moves = max(20, 40 - board.history_ptr);
-
         int clock = board.whiteToMove() ? wtime : btime;
         int inc = board.whiteToMove() ? winc : binc;
 
-        int target = (clock + (remaining_moves - 1) * inc) / remaining_moves;
-        int hard_limit = clock / 5;
-
-        target = min(target, hard_limit) - BUFFER;
+        int target = (clock / 15) + inc;
         time = max(target, MINIMUM);
 
     } else {
@@ -136,6 +130,9 @@ void CLI::go(stringstream& stream) {
 
     search_thread = thread([this, depth, time]() {
         auto result = current_search->findBestMove(depth, time);
+
+        // IF check here is a temporary bug fot testing
+        // if (!result.pv.empty())
         cout << "bestmove " << result.best_move.toString() << endl;
     });
 }
