@@ -85,4 +85,58 @@ private:
     };
 
     std::array<PVLine, MaxEnginePLY + 1> pv_table;
+
+    struct HistoryTable {
+        std::array<std::array<std::array<int, BoardSize>, BoardSize>, 2> table;
+        static constexpr int MAX_VALUE = 10000;
+
+        void clear() {
+            table.fill({});
+        }
+
+        void reward(int depth, Move move, Piece::Color color) {
+            int bonus = depth * depth;
+            int val = table[color][move.from()][move.to()];
+            table[color][move.from()][move.to()] += bonus - (val * bonus / MAX_VALUE);
+        }
+
+        void penaltise(int depth, Move move, Piece::Color color) {
+            int bonus = depth * depth;
+            int val = table[color][move.from()][move.to()];
+            table[color][move.from()][move.to()] -= bonus + (val * bonus / MAX_VALUE);
+        }
+
+        int get(Move move, Piece::Color color) const {
+            return table[color][move.from()][move.to()];
+        }
+
+        void age() {
+            for (auto& color : table) {
+                for (auto& from : color) {
+                    for (int& score : from) {
+                        score /= 2;
+                    }
+                }
+            }
+        }
+    };
+
+    struct CounterMoveHistory {
+        std::array<std::array<Move, BoardSize>, BoardSize> table;
+
+        void clear() {
+            table.fill({});
+        }
+
+        void update(Move previous, Move response) {
+            table[previous.from()][previous.to()] = response;
+        }
+
+        Move get(Move previous) const {
+            return table[previous.from()][previous.to()];
+        }
+    };
+
+    HistoryTable history_table{};
+    CounterMoveHistory counter_moves{};
 };

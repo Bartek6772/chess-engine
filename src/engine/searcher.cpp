@@ -1,21 +1,15 @@
 #include "searcher.hpp"
-#include "board.hpp"
-#include "constants.hpp"
 #include "evaluation.hpp"
 #include "move.hpp"
 #include "move_generator.hpp"
-#include "move_list.hpp"
 #include "pieces.hpp"
-#include "transposition_table.hpp"
 #include <algorithm>
-#include <array>
-#include <chrono>
 #include <cstdint>
 #include <iostream>
 #include <ostream>
 #include <utility>
-#include <vector>
 
+namespace {
 constexpr int MATE = 30'000;
 constexpr int INF = 100'000;
 constexpr int STOP_INTERVAL = 1024;
@@ -34,15 +28,8 @@ int scoreFromTT(int score, int ply) {
     return score;
 }
 
-long Searcher::searchTime() {
-    using namespace std::chrono;
-    auto now = steady_clock::now();
-    auto elapsed = duration_cast<milliseconds>(now - start_point).count();
-    return elapsed;
-}
-
-bool Searcher::shouldStop() {
-    return searchTime() >= time_limit;
+bool isCapture(Move move, const Board& board) {
+    return board.squares[move.to()] != Pieces::None || move.type() == MoveType::EnPassant;
 }
 
 Move partialSort(int index, MoveList& moves) {
@@ -55,6 +42,7 @@ Move partialSort(int index, MoveList& moves) {
     std::swap(moves[best_index], moves[index]);
     return moves[index];
 }
+} // namespace
 
 int Searcher::quiescence(int alpha, int beta, int ply) {
     stats.quiescence_nodes++;
@@ -136,19 +124,21 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
     if (entry) {
         tt_move = entry->best_move;
 
-        if (entry->depth >= remaining_depth) {
-            int score = scoreFromTT(entry->score, ply);
+        if constexpr (node_type != ROOT) {
+            if (entry->depth >= remaining_depth) {
+                int score = scoreFromTT(entry->score, ply);
 
-            if (entry->flag == EXACT) {
-                pv_table[ply].push(entry->best_move);
-                return score;
-            } else if (entry->flag == LOWER_BOUND) {
-                alpha = std::max(alpha, score);
-            } else if (entry->flag == UPPER_BOUND) {
-                beta = std::min(beta, score);
+                if (entry->flag == EXACT) {
+                    pv_table[ply].push(entry->best_move);
+                    return score;
+                } else if (entry->flag == LOWER_BOUND) {
+                    alpha = std::max(alpha, score);
+                } else if (entry->flag == UPPER_BOUND) {
+                    beta = std::min(beta, score);
+                }
+
+                if (alpha >= beta) return score;
             }
-
-            if (alpha >= beta) return score;
         }
     }
 
@@ -162,6 +152,9 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
 
     int best_eval = -INF;
     int alpha_original = alpha;
+    bool first_move = true;
+    Move best_move;
+    MoveList quiet_moves_tried;
 
     for (int i = 0; i < moves.size(); i++) {
         if (stop_search) return 0;
@@ -175,37 +168,58 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
 
         int eval = 0;
         if constexpr (node_type == ROOT || node_type == PV) {
-            eval = -negamax<PV>(depth, ply + 1, -beta, -alpha);
-        } else {
-            eval = -negamax<NON_PV>(depth, ply + 1, -alpha - 1, -alpha);
-
-            if (eval > alpha && eval < beta) {
+            if (first_move) {
                 eval = -negamax<PV>(depth, ply + 1, -beta, -alpha);
+            } else {
+                eval = -negamax<NON_PV>(depth, ply + 1, -alpha - 1, -alpha);
+
+                if (eval > alpha && eval < beta) {
+                    eval = -negamax<PV>(depth, ply + 1, -beta, -alpha);
+                }
             }
+        } else {
+            eval = -negamax<NON_PV>(depth, ply + 1, -beta, -alpha);
         }
 
         board.unmakeMove();
 
         if (eval > best_eval) {
             best_eval = eval;
+            best_move = move;
 
             if (eval > alpha) {
                 alpha = eval;
 
-                pv_table[ply].clear();
-                pv_table[ply].push(move);
-                pv_table[ply].insert(pv_table[ply + 1]);
+                if constexpr (node_type != NON_PV) {
+                    pv_table[ply].clear();
+                    pv_table[ply].push(move);
+                    pv_table[ply].insert(pv_table[ply + 1]);
+                }
             }
         }
 
         if (eval >= beta) {
-            if (board.squares[move.to()] == Pieces::None) {
+            if (!isCapture(move, board)) {
                 killer_moves[ply][1] = killer_moves[ply][0];
                 killer_moves[ply][0] = move;
+
+                history_table.reward(remaining_depth, move, color);
+                for (Move failed_move : quiet_moves_tried) {
+                    history_table.penaltise(remaining_depth, failed_move, color);
+                }
+
+                if constexpr (node_type != ROOT) {
+                    Move previous_move = board.history[board.history_ptr - 1].move;
+                    counter_moves.update(previous_move, move);
+                }
             }
 
             stats.beta_cutoffs++;
             break;
+        }
+
+        if (!isCapture(move, board)) {
+            quiet_moves_tried.push(move);
         }
     }
 
@@ -229,17 +243,13 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
         static_cast<int16_t>(scoreToTT(best_eval, ply)),
         static_cast<uint8_t>(remaining_depth),
         flag,
-        (pv_table[ply].count == 0 ? Move() : pv_table[ply].moves[0]),
+        best_move,
     });
 
     return best_eval;
 }
 
 void Searcher::scoreMoves(MoveList& moves, Move pv_move, int ply) {
-
-    auto isCapture = [&](Move& move) -> bool {
-        return board.squares[move.to()] != Pieces::None || move.type() == MoveType::EnPassant;
-    };
 
     auto mvv_lva = [&](const Move& move) -> int {
         int from = move.from();
@@ -254,28 +264,37 @@ void Searcher::scoreMoves(MoveList& moves, Move pv_move, int ply) {
             victim_value = Evaluation::getPieceValue(board.squares[to]);
         }
 
-        return victim_value * 10 - attacker_value;
+        return victim_value - attacker_value / 10;
     };
 
     constexpr int PV_MOVE = 30'000;
     constexpr int QUEEN_PROMOTION = 29'000;
-    constexpr int CAPTURE = 20'000;
-    constexpr int MINOR_PROMOTION = 15'000;
-    constexpr int KILLER_1 = 9'000;
-    constexpr int KILLER_2 = 7'000;
+    constexpr int CAPTURE = 27'000; // [26'000, 28'000]
+    constexpr int MINOR_PROMOTION = 24'000;
+    constexpr int KILLER_1 = 23'000;
+    constexpr int KILLER_2 = 22'000;
+    constexpr int COUNTER_MOVE = 21'000;
+    constexpr int QUIET = 10'000; // [0, 20'000]
 
     using MoveType::PromotionQueen;
+
+    Move response;
+    if (board.history_ptr > 0) {
+        Move previous_move = board.history[board.history_ptr - 1].move;
+        response = counter_moves.get(previous_move);
+    }
 
     for (Move& move : moves) {
         int score = [&]() {
             // clang-format off
             if (move == pv_move)               return PV_MOVE;
-            if (isCapture(move))               return CAPTURE + mvv_lva(move);
+            if (move.type() == PromotionQueen) return QUEEN_PROMOTION;
+            if (isCapture(move, board))        return CAPTURE + mvv_lva(move);
             if (move == killer_moves[ply][0])  return KILLER_1;
             if (move == killer_moves[ply][1])  return KILLER_2;
-            if (move.type() == PromotionQueen) return QUEEN_PROMOTION;
+            if (move == response)              return COUNTER_MOVE;
             if (move.isPromotion())            return MINOR_PROMOTION;
-            return 0;
+            return QUIET + history_table.get(move, board.color_to_move);
             // clang-format on
         }();
 
@@ -290,6 +309,7 @@ SearchResult Searcher::findBestMove(int depth, int time) {
     stop_search = false;
     time_limit = time;
     PVLine best_pv;
+    history_table.clear();
 
     MoveList initial_moves = MoveGenerator::generateLegalMoves(board);
     scoreMoves(initial_moves, Move(), 0);
@@ -305,7 +325,7 @@ SearchResult Searcher::findBestMove(int depth, int time) {
         int beta = INF;
         int delta = DEFAULT_DELTA;
 
-        if (current_depth >= 3 && std::abs(best_score) < MATE_THRESHOLD) {
+        if (current_depth >= 4 && std::abs(best_score) < MATE_THRESHOLD) {
             alpha = best_score - delta;
             beta = best_score + delta;
         }
@@ -320,11 +340,11 @@ SearchResult Searcher::findBestMove(int depth, int time) {
             stats.nodes += stats.quiescence_nodes - nodes_before;
 
             if (score <= alpha) {
-                beta = (alpha + beta) / 2;
+                beta = alpha;
                 alpha = alpha - delta;
                 delta *= 2;
             } else if (score >= beta) {
-                alpha = (alpha + beta) / 2;
+                alpha = beta;
                 beta = beta + delta;
                 delta *= 2;
             } else {
@@ -348,6 +368,8 @@ SearchResult Searcher::findBestMove(int depth, int time) {
         if (time_limit - used <= used * 4) {
             break;
         }
+
+        history_table.age();
     }
 
     stats.time_ms = searchTime();
@@ -393,4 +415,15 @@ void Searcher::reportInfo(int depth, int score, long time) {
     << " nps " << nps
     << " hashfull " << table.fillRate()<< std::endl;
     // clang-format on
+}
+
+long Searcher::searchTime() {
+    using namespace std::chrono;
+    auto now = steady_clock::now();
+    auto elapsed = duration_cast<milliseconds>(now - start_point).count();
+    return elapsed;
+}
+
+bool Searcher::shouldStop() {
+    return searchTime() >= time_limit;
 }

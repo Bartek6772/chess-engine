@@ -8,6 +8,7 @@ benchmarks/third_party
 benchmarks/engines/
 benchmarks/results/
 benchmarks/config.json
+benchmarks/test*
 
 docs/todo.md
 engine_debug.log
