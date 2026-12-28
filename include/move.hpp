@@ -44,6 +44,8 @@ struct Move {
     }
 
     [[nodiscard]] auto toString() const -> std::string {
+        if (isNull()) return "0000";
+
         std::string move{};
         move += (char)(from().file() + 'a');
         move += (char)(from().rank() + '1');
@@ -83,7 +85,7 @@ struct Move {
     }
 
     bool isNull() const {
-        return data == 0;
+        return (data & half_mask) == 0;
     }
 
     bool isPromotion() const {

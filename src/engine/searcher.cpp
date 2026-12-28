@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <iostream>
 #include <ostream>
+#include <syncstream>
 #include <utility>
 
 namespace {
@@ -355,7 +356,6 @@ SearchResult Searcher::findBestMove(int depth, int time) {
     depth = std::min(depth, MaxSearchDepth);
     start_point = std::chrono::steady_clock::now();
     stats = SearchStats();
-    stop_search = false;
     time_limit = time;
     PVLine best_pv;
     history_table.clear();
@@ -412,7 +412,7 @@ SearchResult Searcher::findBestMove(int depth, int time) {
 
         long used = searchTime();
         int absolute_score = best_score * (board.whiteToMove() ? 1 : -1);
-        reportInfo(current_depth, absolute_score, used);
+        reportInfo(current_depth, best_score, used);
 
         if (time_limit - used <= used * 4) {
             break;
@@ -430,6 +430,7 @@ SearchResult Searcher::findBestMove(int depth, int time) {
     int absolute_score = best_score * (board.whiteToMove() ? 1 : -1);
 
     std::vector<Move> pv(best_pv.moves.begin(), best_pv.moves.begin() + best_pv.count);
+
     return {
         .best_move = pv.empty() ? panic_move : best_pv.moves[0],
         .pv = pv,
@@ -455,7 +456,7 @@ void Searcher::reportInfo(int depth, int score, long time) {
     }
 
     // clang-format off
-    std::cout << "info"
+    std::osyncstream(std::cout) << "info"
     << " depth " << depth 
     << " seldepth " << stats.quienscence_depth 
     << " time " << time

@@ -6,18 +6,21 @@
 #include <iomanip>
 #include <iostream>
 #include <string>
+#include <syncstream>
 
 inline void printBitboard(unsigned long long moves) {
+    std::osyncstream out(std::cout);
     for (int row = BoardLength - 1; row >= 0; row--) {
         for (int col = 0; col < BoardLength; col++) {
             int bit = row * BoardLength + col;
-            std::cout << std::setw(2) << (moves & (1ULL << bit) ? "1" : "0");
+            out << std::setw(2) << (moves & (1ULL << bit) ? "1" : "0");
         }
-        std::cout << std::endl;
+        out << std::endl;
     }
 }
 
 inline void printMoves(const MoveList& moves) {
+    std::osyncstream out(std::cout);
     for (int row = BoardLength - 1; row >= 0; row--) {
         for (int col = 0; col < BoardLength; col++) {
             int square = row * BoardLength + col;
@@ -26,22 +29,31 @@ inline void printMoves(const MoveList& moves) {
                 return m.to() == square;
             }) != moves.end();
 
-            std::cout << std::setw(2) << (containing ? "1" : "0");
+            out << std::setw(2) << (containing ? "1" : "0");
         }
-        std::cout << std::endl;
+        out << std::endl;
     }
 }
 
 inline void printBoard(const Board& board) {
+    using namespace std;
+    osyncstream out(cout);
+
     for (int row = BoardLength - 1; row >= 0; row--) {
         for (int col = 0; col < BoardLength; col++) {
             int square = row * BoardLength + col;
             char symbol = board.squares[square].getSymbol();
-            std::cout << std::setw(2) << symbol;
+            out << setw(2) << symbol;
         }
-        std::cout << std::endl;
+        out << "  " << row + 1 << endl;
     }
-    std::cout << std::endl;
+
+    out << endl;
+    for (int i = 0; i < BoardLength; i++) {
+        out << setw(2) << char('a' + i);
+    }
+
+    out << endl << endl;
 }
 
 inline std::string readableNumber(unsigned long long number) {

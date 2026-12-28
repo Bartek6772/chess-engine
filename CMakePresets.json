@@ -21,11 +21,21 @@
             "name": "release",
             "inherits": "base",
             "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+        },
+        {
+            "name": "tsan",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "CMAKE_CXX_FLAGS_DEBUG": "-O1 -g",
+                "CHESS_TSAN": "ON"
+            }
         }
     ],
     "buildPresets": [
         { "name": "debug", "configurePreset": "debug", "targets": [ "cli", "engine_tests" ] },
-        { "name": "release", "configurePreset": "release", "targets": [ "cli", "engine_tests" ] }
+        { "name": "release", "configurePreset": "release", "targets": [ "cli", "engine_tests" ] },
+        { "name": "tsan", "configurePreset": "tsan", "targets": [ "cli" ] }
     ],
     "testPresets": [
         {

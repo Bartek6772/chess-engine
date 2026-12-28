@@ -201,5 +201,10 @@ Bugfixes:
 
 ### v6.1 - Static Exchange Evaluation
 
+Engine improvements:
 - Quienscence search now always searches non captues if king is checked, before it returned false mate
 - Fixed xray attackers in Static Exchange Evaluation
+
+Workflow improvements:
+- use cmake workflows and presets
+- add more tests

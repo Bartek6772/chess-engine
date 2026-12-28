@@ -5,20 +5,27 @@
 #include <string>
 #include <thread>
 
-const std::string engine_version = "v5.4";
+const std::string engine_version = "v6.1";
 
 struct CLI {
     Board board;
     std::unique_ptr<Searcher> current_search = nullptr;
     std::thread search_thread;
 
+    CLI() {
+        board.loadStartPos();
+    }
+
+    ~CLI() {
+        stop();
+    }
+
     void uci(std::stringstream& stream);
-    void readyok(std::stringstream& stream);
+    void isready(std::stringstream& stream);
     void ucinewgame(std::stringstream& stream);
     void position(std::stringstream& stream);
     void go(std::stringstream& stream);
-    void stop(std::stringstream& stream);
-    void quit(std::stringstream& stream);
+    void stop();
 
     void bench(std::stringstream& stream);
 };

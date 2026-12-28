@@ -8,52 +8,35 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <syncstream>
 #include <thread>
 #include <vector>
 
 using namespace std;
 
 Move parseMove(Board& board, const string& move_str) {
-    int from = (move_str[0] - 'a') + (move_str[1] - '1') * BoardLength;
-    int to = (move_str[2] - 'a') + (move_str[3] - '1') * BoardLength;
-
-    MoveType type = MoveType::Normal;
-    bool is_promotion = move_str.size() == 5;
-    if (is_promotion) {
-        switch (move_str[4]) {
-            case 'q': type = MoveType::PromotionQueen; break;
-            case 'n': type = MoveType::PromotionKnight; break;
-            case 'b': type = MoveType::PromotionBishop; break;
-            case 'r': type = MoveType::PromotionRook; break;
-        }
-    }
-
     MoveList moves = MoveGenerator::generateLegalMoves(board);
     for (const Move& move : moves) {
-
-        if (move.from() == from && move.to() == to) {
-            if (is_promotion) {
-                if (move.type() == type) return move;
-            } else {
-                return move;
-            }
+        if (move.toString() == move_str) {
+            return move;
         }
     }
     return {};
 }
 
 void CLI::uci(stringstream& stream) {
-    cout << "id name MyChessEngine " << engine_version << endl;
-    cout << "id author Bartłomiej Borowski" << endl;
-    cout << "uciok" << endl;
+    osyncstream(cout) << "id name MyChessEngine " << engine_version << endl;
+    osyncstream(cout) << "id author Bartłomiej Borowski" << endl;
+    osyncstream(cout) << "uciok" << endl;
 }
 
-void CLI::readyok(stringstream& stream) {
-    cout << "readyok" << endl;
+void CLI::isready(stringstream& stream) {
+    osyncstream(cout) << "readyok" << endl;
 }
 
 void CLI::ucinewgame(stringstream& stream) {
-    board.clear();
+    stop();
+    board.loadStartPos();
     Searcher::clearTable();
 }
 
@@ -69,7 +52,12 @@ void CLI::position(stringstream& stream) {
         while (stream >> token && token != "moves") {
             fen += (fen.empty() ? "" : " ") + token;
         }
-        board.loadFEN(fen);
+        bool success = board.loadFEN(fen);
+        if (!success) {
+            osyncstream(cout) << "info string incorrect position" << endl;
+            board.loadStartPos();
+            return;
+        }
     }
 
     if (token == "moves") {
@@ -77,8 +65,8 @@ void CLI::position(stringstream& stream) {
         while (stream >> move_str) {
             Move move = parseMove(board, move_str);
             if (move.isNull()) {
-                cout << "failed parsing move" << endl;
-                continue;
+                osyncstream(cout) << "info string incorrect move " << move_str << endl;
+                return;
             }
             board.makeMove(move);
         }
@@ -87,7 +75,7 @@ void CLI::position(stringstream& stream) {
 
 void CLI::go(stringstream& stream) {
 
-    stop(stream);
+    stop();
 
     constexpr int MINIMUM = 15;
     constexpr int ONE_HOUR = 60 * 60 * 1000;
@@ -131,14 +119,11 @@ void CLI::go(stringstream& stream) {
 
     search_thread = thread([this, depth, time]() {
         auto result = current_search->findBestMove(depth, time);
-
-        // IF check here is a temporary bug fot testing
-        // if (!result.pv.empty())
-        cout << "bestmove " << result.best_move.toString() << endl;
+        osyncstream(cout) << "bestmove " << result.best_move.toString() << endl;
     });
 }
 
-void CLI::stop(stringstream& stream) {
+void CLI::stop() {
     if (current_search) {
         current_search->stop();
     }
@@ -148,12 +133,10 @@ void CLI::stop(stringstream& stream) {
     }
 }
 
-void CLI::quit(stringstream& stream) {
-    stop(stream);
-    exit(0);
-}
-
 void CLI::bench(stringstream& stream) {
+
+    stop();
+
     static const vector<string> positions = {
         "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
         "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
@@ -183,10 +166,8 @@ void CLI::bench(stringstream& stream) {
         Searcher search(bench_board);
         SearchResult results = search.findBestMove(depth, time);
 
-        if (results.stats.time_ms > 0) {
-            nodes_total += results.stats.nodes;
-            time_total += results.stats.time_ms;
-        }
+        nodes_total += results.stats.nodes;
+        time_total += results.stats.time_ms;
 
         int tt_usage = Searcher::tableFillRate();
 
@@ -199,7 +180,7 @@ void CLI::bench(stringstream& stream) {
         Searcher::clearTable();
     }
 
-    unsigned long long nps = nodes_total * 1000 / time_total;
+    unsigned long long nps = nodes_total * 1000 / std::max(time_total, 1L);
 
     constexpr int label_width = 25;
     constexpr int value_width = 14;

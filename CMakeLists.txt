@@ -9,9 +9,20 @@ project(chess)
 enable_testing()
 
 option(CHESS_SANITIZE "Enable ASan and UBSan" OFF)
+option(CHESS_TSAN "Enable ThreadSanitizer" OFF)
+
+if(CHESS_SANITIZE AND CHESS_TSAN)
+    message(FATAL_ERROR "CHESS_SANITIZE and CHESS_TSAN can not be used together")
+endif()
+
 if(CHESS_SANITIZE)
     add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all)
     add_link_options(-fsanitize=address,undefined)
+endif()
+
+if(CHESS_TSAN)
+    add_compile_options(-fsanitize=thread)
+    add_link_options(-fsanitize=thread)
 endif()
 
 add_subdirectory(src/engine)
