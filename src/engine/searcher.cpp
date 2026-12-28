@@ -28,10 +28,6 @@ int scoreFromTT(int score, int ply) {
     return score;
 }
 
-bool isCapture(Move move, const Board& board) {
-    return board.squares[move.to()] != Pieces::None || move.type() == MoveType::EnPassant;
-}
-
 Move partialSort(int index, MoveList& moves) {
     int best_index = index;
     for (int j = index + 1; j < moves.size(); j++) {
@@ -72,7 +68,7 @@ int Searcher::quiescence(int alpha, int beta, int ply, int reached_depth) {
         moves = MoveGenerator::generateCaptures(board);
     }
 
-    scoreMoves(moves, Move(), MaxEnginePLY);
+    move_orderer.scoreQuienscence(board, moves);
 
     bool has_legal_move = false;
 
@@ -195,7 +191,7 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
     }
 
     MoveList moves = MoveGenerator::generateMoves(board);
-    scoreMoves(moves, tt_move, ply);
+    move_orderer.score(board, moves, tt_move, ply);
 
     int best_eval = -INF;
     int alpha_original = alpha;
@@ -247,26 +243,12 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
         }
 
         if (eval >= beta) {
-            if (!isCapture(move, board)) {
-                killer_moves[ply][1] = killer_moves[ply][0];
-                killer_moves[ply][0] = move;
-
-                history_table.reward(remaining_depth, move, color);
-                for (Move failed_move : quiet_moves_tried) {
-                    history_table.penaltise(remaining_depth, failed_move, color);
-                }
-
-                if constexpr (node_type != ROOT) {
-                    Move previous_move = board.history[board.history_ptr - 1].move;
-                    counter_moves.update(previous_move, move);
-                }
-            }
-
+            move_orderer.onBetaCutoff(board, move, quiet_moves_tried, ply, remaining_depth);
             stats.beta_cutoffs++;
             break;
         }
 
-        if (!isCapture(move, board)) {
+        if (!board.isCapture(move)) {
             quiet_moves_tried.push(move);
         }
     }
@@ -297,69 +279,16 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
     return best_eval;
 }
 
-void Searcher::scoreMoves(MoveList& moves, Move pv_move, int ply) {
-
-    auto mvv_lva = [&](const Move& move) -> int {
-        int from = move.from();
-        int to = move.to();
-
-        int attacker_value = Evaluation::getPieceValue(board.squares[from]);
-        int victim_value = 0;
-
-        if (move.type() == MoveType::EnPassant) {
-            victim_value = Evaluation::PawnValue;
-        } else {
-            victim_value = Evaluation::getPieceValue(board.squares[to]);
-        }
-
-        return victim_value - attacker_value / 10;
-    };
-
-    constexpr int PV_MOVE = 30'000;
-    constexpr int QUEEN_PROMOTION = 29'000;
-    constexpr int CAPTURE = 27'000; // [26'000, 28'000]
-    constexpr int MINOR_PROMOTION = 24'000;
-    constexpr int KILLER_1 = 23'000;
-    constexpr int KILLER_2 = 22'000;
-    constexpr int COUNTER_MOVE = 21'000;
-    constexpr int QUIET = 10'000; // [0, 20'000]
-
-    using MoveType::PromotionQueen;
-
-    Move response;
-    if (board.history_ptr > 0) {
-        Move previous_move = board.history[board.history_ptr - 1].move;
-        response = counter_moves.get(previous_move);
-    }
-
-    for (Move& move : moves) {
-        int score = [&]() {
-            // clang-format off
-            if (move == pv_move)               return PV_MOVE;
-            if (move.type() == PromotionQueen) return QUEEN_PROMOTION;
-            if (isCapture(move, board))        return CAPTURE + mvv_lva(move);
-            if (move == killer_moves[ply][0])  return KILLER_1;
-            if (move == killer_moves[ply][1])  return KILLER_2;
-            if (move == response)              return COUNTER_MOVE;
-            if (move.isPromotion())            return MINOR_PROMOTION;
-            return QUIET + history_table.get(move, board.color_to_move);
-            // clang-format on
-        }();
-
-        move.setScore(score);
-    }
-}
-
 SearchResult Searcher::findBestMove(int depth, int time) {
     depth = std::min(depth, MaxSearchDepth);
     start_point = std::chrono::steady_clock::now();
     stats = SearchStats();
     time_limit = time;
     PVLine best_pv;
-    history_table.clear();
+    move_orderer.clear();
 
     MoveList initial_moves = MoveGenerator::generateLegalMoves(board);
-    scoreMoves(initial_moves, Move(), 0);
+    move_orderer.score(board, initial_moves, Move(), 0);
     Move panic_move = partialSort(0, initial_moves);
     best_pv.push(panic_move);
 
@@ -414,7 +343,7 @@ SearchResult Searcher::findBestMove(int depth, int time) {
             break;
         }
 
-        history_table.age();
+        move_orderer.ageHistory();
     }
 
     stats.time_ms = searchTime();

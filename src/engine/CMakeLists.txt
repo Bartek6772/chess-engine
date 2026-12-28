@@ -7,6 +7,7 @@ add_library(engine STATIC
     evaluate.cpp
     searcher.cpp
     static_exchange.cpp
+    move_orderer.cpp
 )
 
 target_include_directories(engine 

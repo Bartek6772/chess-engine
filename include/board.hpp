@@ -92,4 +92,8 @@ struct Board {
         return bitboards[Piece(type, Piece::White).value] |
                bitboards[Piece(type, Piece::Black).value];
     }
+
+    inline bool isCapture(Move move) const {
+        return squares[move.to()] != Pieces::None || move.type() == MoveType::EnPassant;
+    }
 };
