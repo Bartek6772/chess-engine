@@ -54,6 +54,7 @@ void CLI::readyok(stringstream& stream) {
 
 void CLI::ucinewgame(stringstream& stream) {
     board.clear();
+    Searcher::clearTable();
 }
 
 void CLI::position(stringstream& stream) {
