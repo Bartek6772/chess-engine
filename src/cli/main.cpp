@@ -8,6 +8,7 @@ auto main() -> int {
     std::cin.tie(nullptr);
 
     CLI cli;
+    std::cout << "ChessEngine " << engine_version << " by Bartłomiej Borowski" << std::endl;
 
     std::string line;
     while (std::getline(std::cin, line)) {

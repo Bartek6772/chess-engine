@@ -1,5 +1,6 @@
 #include "board.hpp"
 #include "searcher.hpp"
+#include "transposition_table.hpp"
 #include <cstdlib>
 #include <gtest/gtest.h>
 #include <string>
@@ -15,8 +16,8 @@ SearchResult search(const std::string& fen, int depth) {
     EXPECT_TRUE(board.loadFEN(fen)) << fen;
 
     // Transposition table is shared, results of other searches could affect this one
-    Searcher::clearTable();
-    Searcher searcher(board);
+    TranspositionTable table{ 10 };
+    Searcher searcher(board, table);
     return searcher.findBestMove(depth, TIME_LIMIT);
 }
 

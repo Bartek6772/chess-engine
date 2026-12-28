@@ -8,10 +8,10 @@
 #include <atomic>
 #include <chrono>
 #include <cstring>
+#include <functional>
 #include <vector>
 
-constexpr int TT_SIZE_MB = 20;
-
+// TODO: Consider merging those two:
 struct SearchStats {
     unsigned long long nodes = 0;
     unsigned long long quiescence_nodes = 0;
@@ -23,6 +23,15 @@ struct SearchStats {
     int quienscence_depth = 0;
 };
 
+struct SearchInfo {
+    int depth;
+    int seldepth;
+    int score;
+    long time_ms;
+    unsigned long long nodes;
+    unsigned long long nps;
+};
+
 struct SearchResult {
     Move best_move;
     std::vector<Move> pv;
@@ -32,18 +41,15 @@ struct SearchResult {
 
 class Searcher {
 public:
-    Searcher(Board board) : board(board){};
+    Searcher(Board board, TranspositionTable& tt) : board(board), table(tt){};
     SearchResult findBestMove(int depth, int time);
 
     void stop();
-    void enableInfo();
 
-    static void clearTable() {
-        table.clear();
-    }
+    using InfoCallback = std::function<void(const SearchInfo&)>;
 
-    static int tableFillRate() {
-        return table.fillRate();
+    void onInfo(InfoCallback callback) {
+        info_callback = std::move(callback);
     }
 
 private:
@@ -67,7 +73,8 @@ private:
     bool shouldStop();
     void reportInfo(int depth, int score, long time);
 
-    static inline TranspositionTable table{ TT_SIZE_MB };
+    InfoCallback info_callback;
+    TranspositionTable& table;
 
     struct PVLine {
         int count = 0;

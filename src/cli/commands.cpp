@@ -37,7 +37,7 @@ void CLI::isready(stringstream& stream) {
 void CLI::ucinewgame(stringstream& stream) {
     stop();
     board.loadStartPos();
-    Searcher::clearTable();
+    table.clear();
 }
 
 void CLI::position(stringstream& stream) {
@@ -114,8 +114,19 @@ void CLI::go(stringstream& stream) {
 
     if (depth == 0) depth = MaxSearchDepth;
 
-    current_search = make_unique<Searcher>(board);
-    current_search->enableInfo();
+    current_search = make_unique<Searcher>(board, table);
+    current_search->onInfo([this](const SearchInfo& info) {
+        // clang-format off
+        std::osyncstream(std::cout) << "info"
+            << " depth " << info.depth 
+            << " seldepth " << info.seldepth 
+            << " time " << info.time_ms
+            << " score cp " << info.score
+            << " nodes " << info.nodes
+            << " nps " << info.nps
+            << " hashfull " << table.fillRate()<< std::endl;
+        // clang-format on
+    });
 
     search_thread = thread([this, depth, time]() {
         auto result = current_search->findBestMove(depth, time);
@@ -163,13 +174,13 @@ void CLI::bench(stringstream& stream) {
 
         bench_board.loadFEN(fen);
 
-        Searcher search(bench_board);
+        Searcher search(bench_board, table);
         SearchResult results = search.findBestMove(depth, time);
 
         nodes_total += results.stats.nodes;
         time_total += results.stats.time_ms;
 
-        int tt_usage = Searcher::tableFillRate();
+        int tt_usage = table.fillRate();
 
         cout << "Depth: " << depth << ", Nodes: " << readableNumber(results.stats.nodes)
              << ", Time: " << results.stats.time_ms
@@ -177,7 +188,7 @@ void CLI::bench(stringstream& stream) {
              << ", TT usage: " << tt_usage << "%" << endl;
         cout << endl;
 
-        Searcher::clearTable();
+        table.clear();
     }
 
     unsigned long long nps = nodes_total * 1000 / std::max(time_total, 1L);

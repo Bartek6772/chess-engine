@@ -1,7 +1,6 @@
 #include "move_generator.hpp"
 #include "bitboard.hpp"
 #include "board.hpp"
-#include "constants.hpp"
 #include "magics.hpp"
 #include "move.hpp"
 #include "move_list.hpp"
@@ -84,79 +83,48 @@ namespace {
         return false;
     }
 
-    void generateKnightMoves(const Board& board, MoveList& moves, bool captures) {
+    template <typename AttackFn>
+    void generatePieceMoves(
+        const Board& board, MoveList& moves, Piece::Type type, bool captures, AttackFn getAttacks) {
+
         Piece::Color color = board.color_to_move;
-        Bitboard pieces = board.pieces(Piece::Knight, color);
+        Bitboard pieces = board.pieces(type, color);
         Bitboard friends = board.pieces(color);
         Bitboard enemies = board.pieces(Piece::flipColor(color));
 
         while (pieces) {
             Square from = pieces.readBit();
-            Bitboard mask = precomputed.knightMoves[from] & ~friends;
-            if (captures) mask &= enemies;
-            while (mask) {
-                Square target = mask.readBit();
-                moves.push({ from, target });
+            Bitboard targets = getAttacks(from) & ~friends;
+            if (captures) targets &= enemies;
+
+            while (targets) {
+                moves.push({ from, targets.readBit() });
             }
         }
+    }
+
+    void generateKnightMoves(const Board& board, MoveList& moves, bool captures) {
+        return generatePieceMoves(board, moves, Piece::Knight, captures, [&](Square from) {
+            return precomputed.knightMoves[from];
+        });
     }
 
     void generateRookMoves(const Board& board, MoveList& moves, bool captures) {
-        Piece::Color color = board.color_to_move;
-        Bitboard pieces = board.pieces(Piece::Rook, color);
-        Bitboard friends = board.pieces(color);
-        Bitboard enemies = board.pieces(Piece::flipColor(color));
-
-        while (pieces) {
-            Square from = pieces.readBit();
-
-            Bitboard targets = getRookAttack(board, from) & ~friends;
-            if (captures) targets &= enemies;
-            while (targets) {
-                Square target = targets.readBit();
-                moves.push({ from, target });
-            }
-        }
+        return generatePieceMoves(board, moves, Piece::Rook, captures, [&](Square from) {
+            return getRookAttack(board, from);
+        });
     }
 
     void generateBishopMoves(const Board& board, MoveList& moves, bool captures) {
-        Piece::Color color = board.color_to_move;
-        Bitboard pieces = board.pieces(Piece::Bishop, color);
-        Bitboard friends = board.pieces(color);
-        Bitboard enemies = board.pieces(Piece::flipColor(color));
-
-        while (pieces) {
-            Square from = pieces.readBit();
-
-            Bitboard targets = getBishopAttack(board, from) & ~friends;
-            if (captures) targets &= enemies;
-            while (targets) {
-                Square target = targets.readBit();
-                moves.push({ from, target });
-            }
-        }
+        return generatePieceMoves(board, moves, Piece::Bishop, captures, [&](Square from) {
+            return getBishopAttack(board, from);
+        });
     }
 
     void generateQueenMoves(const Board& board, MoveList& moves, bool captures) {
-        Piece::Color color = board.color_to_move;
-        Bitboard pieces = board.pieces(Piece::Queen, color);
-        Bitboard friends = board.pieces(color);
-        Bitboard enemies = board.pieces(Piece::flipColor(color));
-
-        while (pieces) {
-            Square from = pieces.readBit();
-
-            Bitboard targets1 = getRookAttack(board, from);
-            Bitboard targets2 = getBishopAttack(board, from);
-            Bitboard targets = (targets1 | targets2) & ~friends;
-
-            if (captures) targets &= enemies;
-
-            while (targets) {
-                Square target = targets.readBit();
-                moves.push({ from, target });
-            }
-        }
+        return generatePieceMoves(board, moves, Piece::Queen, captures, [&](Square from) {
+            return getRookAttack(board, from) | getBishopAttack(board, from);
+        });
     }
 
     void addPawnMove(MoveList& moves, int promotion_rank, Square from, Square to) {

@@ -7,10 +7,7 @@
 #include "static_exchange.hpp"
 #include <algorithm>
 #include <cstdint>
-#include <iostream>
-#include <ostream>
-#include <syncstream>
-#include <utility>
+#include <functional>
 
 namespace {
 constexpr int MATE = 30'000;
@@ -442,28 +439,19 @@ void Searcher::stop() {
     stop_search = true;
 }
 
-void Searcher::enableInfo() {
-    info = true;
-}
-
 void Searcher::reportInfo(int depth, int score, long time) {
-    if (!info) return;
+    if (!info_callback) return;
 
-    unsigned long long nps = stats.nodes;
-    if (time != 0) {
-        nps = (stats.nodes * 1000) / time;
-    }
+    unsigned long long nps = (time > 0) ? (stats.nodes * 1000) / time : stats.nodes;
 
-    // clang-format off
-    std::osyncstream(std::cout) << "info"
-        << " depth " << depth 
-        << " seldepth " << stats.quienscence_depth 
-        << " time " << time
-        << " score cp " << score
-        << " nodes " << stats.nodes
-        << " nps " << nps
-        << " hashfull " << table.fillRate()<< std::endl;
-    // clang-format on
+    info_callback({
+        .depth = depth,
+        .seldepth = stats.quienscence_depth,
+        .score = score,
+        .time_ms = time,
+        .nodes = stats.nodes,
+        .nps = nps,
+    });
 }
 
 long Searcher::searchTime() {
