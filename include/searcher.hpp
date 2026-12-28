@@ -56,7 +56,7 @@ private:
 
     enum NodeType { ROOT, PV, NON_PV };
 
-    int quiescence(int alpha, int beta, int ply);
+    int quiescence(int alpha, int beta, int ply, int reached_depth);
     template <NodeType>
     int negamax(int depth, int ply, int alpha, int beta);
     void scoreMoves(MoveList& moves, Move pv_move, int ply);

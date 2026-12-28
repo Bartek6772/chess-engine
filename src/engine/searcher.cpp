@@ -1,4 +1,5 @@
 #include "searcher.hpp"
+#include "constants.hpp"
 #include "evaluation.hpp"
 #include "move.hpp"
 #include "move_generator.hpp"
@@ -44,7 +45,7 @@ Move partialSort(int index, MoveList& moves) {
 }
 } // namespace
 
-int Searcher::quiescence(int alpha, int beta, int ply) {
+int Searcher::quiescence(int alpha, int beta, int ply, int reached_depth) {
     stats.quiescence_nodes++;
     stats.quienscence_depth = std::max(stats.quienscence_depth, ply);
 
@@ -71,6 +72,7 @@ int Searcher::quiescence(int alpha, int beta, int ply) {
     } else {
         moves = MoveGenerator::generateCaptures(board);
     }
+
     scoreMoves(moves, Move(), MaxEnginePLY);
 
     bool has_legal_move = false;
@@ -85,7 +87,7 @@ int Searcher::quiescence(int alpha, int beta, int ply) {
             continue;
         }
         has_legal_move = true;
-        int score = -quiescence(-beta, -alpha, ply + 1);
+        int score = -quiescence(-beta, -alpha, ply + 1, reached_depth);
         board.unmakeMove();
 
         if (score >= beta) return beta;
@@ -93,8 +95,7 @@ int Searcher::quiescence(int alpha, int beta, int ply) {
     }
 
     if (is_check && !has_legal_move) {
-        int current_depth = stats.depth + 1;
-        return -MATE + (ply + current_depth);
+        return -MATE + (ply + reached_depth);
     }
 
     return alpha;
@@ -142,13 +143,55 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
         }
     }
 
-    if (ply == depth) {
-        return quiescence(alpha, beta, 0);
+    if (ply >= depth) {
+        return quiescence(alpha, beta, 0, ply);
+    }
+
+    Piece::Color color = board.color_to_move;
+
+    if constexpr (node_type == NON_PV) {
+        bool is_check = MoveGenerator::isCheck(board, board.color_to_move);
+        int static_eval = Evaluation::evaluateRelative(board);
+
+        // RFP
+        if (!is_check && remaining_depth <= 3 && std::abs(beta) < MATE_THRESHOLD) {
+            int margin = 120 * remaining_depth;
+
+            if (static_eval >= beta + margin) {
+                return beta;
+            }
+        }
+
+        // Null Move
+        bool notInZugzwang = [&]() {
+            int knights = board.pieces(Piece::Knight, color).count();
+            int bishops = board.pieces(Piece::Bishop, color).count();
+            int rooks = board.pieces(Piece::Rook, color).count();
+            int queens = board.pieces(Piece::Queen, color).count();
+            int pieces = rooks + knights + bishops + queens;
+
+            return pieces >= 2 || rooks > 0 || queens > 0;
+        }();
+
+        bool null_move_before = board.history[board.history_ptr - 1].move.isNull();
+
+        if (!is_check && remaining_depth >= 3 && std::abs(beta) < MATE_THRESHOLD &&
+            static_eval >= beta && !null_move_before && notInZugzwang) {
+
+            int R = 2 + (remaining_depth / 6);
+
+            board.makeNullMove();
+            int eval = -negamax<NON_PV>(depth - R, ply + 1, -beta, -beta + 1);
+            board.unmakeNullMove();
+
+            if (eval >= beta) {
+                return eval;
+            }
+        }
     }
 
     MoveList moves = MoveGenerator::generateMoves(board);
     scoreMoves(moves, tt_move, ply);
-    Piece::Color color = board.color_to_move;
 
     int best_eval = -INF;
     int alpha_original = alpha;
@@ -170,6 +213,7 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
         if constexpr (node_type == ROOT || node_type == PV) {
             if (first_move) {
                 eval = -negamax<PV>(depth, ply + 1, -beta, -alpha);
+                first_move = false;
             } else {
                 eval = -negamax<NON_PV>(depth, ply + 1, -alpha - 1, -alpha);
 

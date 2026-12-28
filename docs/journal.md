@@ -169,3 +169,30 @@ Internal improvements:
 
 > [!Note]
 > Implemented Static Exchange Evaluation but can not use it effectively
+
+---
+
+### v5.3 - Aspiration Windows
+
+New features:
+- Aspiration Windows
+- History heuristics
+- Counter move history heuristics
+
+Bugfixes
+- fix time control strategy, there was a bug making engine use (clock / 5) time
+- fix panic move that was not being played before
+
+---
+
+### v6 Pruning
+
+> [!Important]
+> PVS was fixed in this version, as it may not have worked before
+
+New features:
+- Reverse Futility Pruning
+- Null Move Pruning
+
+Bugfixes:
+- first_move flag was always true, resulting in PV searching entire tree

@@ -353,3 +353,34 @@ bool Board::isRepetition() const {
     }
     return false;
 }
+
+void Board::makeNullMove() {
+    history[history_ptr++] = {
+        hash,
+        Move(),
+        enpassant_square,
+        Pieces::None,
+        halfmove_clock,
+        castling_rights,
+    };
+
+    if (enpassant_square != Squares::None) {
+        hash ^= hashes.enpassant_file[enpassant_square.file()];
+        enpassant_square = Squares::None;
+    }
+
+    color_to_move = Piece::flipColor(color_to_move);
+    hash ^= hashes.side_to_move;
+
+    halfmove_clock++;
+}
+
+void Board::unmakeNullMove() {
+    HistoryState state = history[--history_ptr];
+
+    color_to_move = Piece::flipColor(color_to_move);
+    enpassant_square = state.enpassant_square;
+    castling_rights = state.castling_rights;
+    halfmove_clock = state.halfmove_clock;
+    hash = state.hash;
+}

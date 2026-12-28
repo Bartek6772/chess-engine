@@ -55,6 +55,9 @@ struct Board {
     bool isRepetition() const;
     void clear();
 
+    void makeNullMove();
+    void unmakeNullMove();
+
     Board();
 
     bool whiteToMove() const {

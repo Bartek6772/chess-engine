@@ -55,9 +55,9 @@ struct Piece {
 
         switch ((char)std::toupper(symbol)) {
             case 'P': type = Pawn; break;
-            case 'R': type = Rook; break;
             case 'N': type = Knight; break;
             case 'B': type = Bishop; break;
+            case 'R': type = Rook; break;
             case 'Q': type = Queen; break;
             case 'K': type = King; break;
         }
