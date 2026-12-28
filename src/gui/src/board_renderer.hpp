@@ -2,6 +2,7 @@
 #include "board.hpp"
 #include "move.hpp"
 #include "move_list.hpp"
+#include "pieces.hpp"
 #include <array>
 #include <optional>
 #include <raylib.h>
@@ -47,7 +48,7 @@ private:
     void drawBoard(const Board& board);
 
     int drag_start = -1;
-    int dragged_piece = 0;
+    Piece dragged_piece = Pieces::None;
 
     bool interactable;
 };

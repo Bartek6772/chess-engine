@@ -1,10 +1,15 @@
 #include "board_renderer.hpp"
+#include "bitboard.hpp"
 #include "move_generator.hpp"
 #include "pieces.hpp"
+#include "square.hpp"
 
-Rectangle getSource(int piece) {
-    int col = 6 - Pieces::pieceType(piece);
-    int row = Pieces::isWhite(piece) ? 0 : 1;
+Rectangle getSource(Piece piece) {
+
+    int places[] = { 5, 3, 2, 4, 1, 0 };
+
+    int col = places[piece.type()];
+    int row = piece.isWhite() ? 0 : 1;
     constexpr float size = 2000.0 / 6;
     return { float(col * size), float(row * size), size, size };
 }
@@ -23,15 +28,19 @@ BoardRenderer::~BoardRenderer() {
 
 void BoardRenderer::drawBoard(const Board& board) {
 
-    unsigned long long bitboard = 0;
+    Bitboard bitboard;
     switch (background_bitboard) {
         case BackgroundBitbord::None: break;
         // case BackgroundBitbord::WhiteAttacks: bitboard = move_gen.getWhiteAttacks(); break;
         // case BackgroundBitbord::BlackAttacks: bitboard = move_gen.getBlackAttacks(); break;
-        case BackgroundBitbord::WhitePawns: bitboard = board.bitboards[Pieces::WhitePawn]; break;
-        case BackgroundBitbord::BlackPawns: bitboard = board.bitboards[Pieces::BlackPawn]; break;
+        case BackgroundBitbord::WhitePawns:
+            bitboard = board.bitboards[Pieces::WhitePawn.value];
+            break;
+        case BackgroundBitbord::BlackPawns:
+            bitboard = board.bitboards[Pieces::BlackPawn.value];
+            break;
         case BackgroundBitbord::Enpassant:
-            if (board.enpassant_square != -1) bitboard = (1ULL << board.enpassant_square);
+            if (board.enpassant_square != -1) bitboard = Bitboard(board.enpassant_square);
             break;
     }
 
@@ -48,18 +57,18 @@ void BoardRenderer::drawBoard(const Board& board) {
 
             DrawRectanglePro(destination, { 0, 0 }, 0, color);
 
-            int square = row * 8 + col;
+            Square square{ col, row };
 
             if (board.history_ptr > 0) {
-                int from = board.history[board.history_ptr - 1].move.from;
-                int to = board.history[board.history_ptr - 1].move.to;
+                Square from = board.history[board.history_ptr - 1].move.from();
+                Square to = board.history[board.history_ptr - 1].move.to();
 
                 if (from == square || to == square) {
                     DrawRectanglePro(destination, { 0, 0 }, 0, last_move_overlay);
                 }
             }
 
-            if ((bitboard & (1ULL << square)) != 0) {
+            if ((bitboard.test(square)) != 0) {
                 DrawRectanglePro(destination, { 0, 0 }, 0, bitbord_overlay);
             }
 
@@ -114,7 +123,7 @@ void BoardRenderer::makeMoveMap(Board& board) {
     }
 
     for (const Move& move : available_moves) {
-        move_map[move.from].push_back(move.to);
+        move_map[move.from()].push_back(move.to());
     }
 }
 
@@ -122,7 +131,7 @@ std::optional<Move> BoardRenderer::update(Board& board) {
 
     if (!interactable) return std::nullopt;
 
-    if (IsMouseButtonDown(MOUSE_LEFT_BUTTON) && dragged_piece == 0) {
+    if (IsMouseButtonDown(MOUSE_LEFT_BUTTON) && dragged_piece == Pieces::None) {
 
         if (GetMouseX() < pos_x || GetMouseX() > pos_x + square_size * 8) return std::nullopt;
         if (GetMouseY() < pos_y || GetMouseY() > pos_y + square_size * 8) return std::nullopt;
@@ -138,7 +147,7 @@ std::optional<Move> BoardRenderer::update(Board& board) {
         }
     }
 
-    if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON) && dragged_piece != 0) {
+    if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON) && dragged_piece != Pieces::None) {
         int file = GetMouseX() / square_size;
         int rank = GetMouseY() / square_size;
         rank = 7 - rank;
@@ -146,13 +155,13 @@ std::optional<Move> BoardRenderer::update(Board& board) {
 
         Move final_move;
         for (const Move& move : available_moves) {
-            if (move.from == drag_start && move.to == square) {
+            if (move.from() == drag_start && move.to() == square) {
                 final_move = move;
             }
         }
 
         drag_start = -1;
-        dragged_piece = 0;
+        dragged_piece = Pieces::None;
 
         if (GetMouseX() < pos_x || GetMouseX() > pos_x + square_size * 8) return std::nullopt;
         if (GetMouseY() < pos_y || GetMouseY() > pos_y + square_size * 8) return std::nullopt;
