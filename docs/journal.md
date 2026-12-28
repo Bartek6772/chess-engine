@@ -196,3 +196,10 @@ New features:
 
 Bugfixes:
 - first_move flag was always true, resulting in PV searching entire tree
+
+---
+
+### v6.1 - Static Exchange Evaluation
+
+- Quienscence search now always searches non captues if king is checked, before it returned false mate
+- Fixed xray attackers in Static Exchange Evaluation

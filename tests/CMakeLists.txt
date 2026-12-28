@@ -15,6 +15,7 @@ add_executable(
     tests_fen.cpp
     tests_move_gen.cpp
     tests_random.cpp
+    tests_see.cpp
 )
 
 target_link_libraries(

@@ -48,6 +48,9 @@ int SEE(Move move, const Board& board) {
         attackers ^= Bitboard(attacker);
         occupied ^= Bitboard(attacker);
 
+        Bitboard new_attackers = MoveGenerator::getXrayAttackers(square, attacker, occupied, board);
+        attackers |= new_attackers & occupied;
+
         depth++;
         gain[depth] = Evaluation::getPieceValue(board.squares[attacker]) - gain[depth - 1];
 
@@ -57,9 +60,6 @@ int SEE(Move move, const Board& board) {
         if (attacker == Squares::None) {
             break;
         }
-
-        Bitboard new_attackers = MoveGenerator::getXrayAttackers(square, attacker, occupied, board);
-        attackers |= new_attackers & occupied;
 
     } while (attacker != Squares::None);
 

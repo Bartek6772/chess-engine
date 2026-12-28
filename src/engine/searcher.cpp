@@ -4,6 +4,7 @@
 #include "move.hpp"
 #include "move_generator.hpp"
 #include "pieces.hpp"
+#include "static_exchange.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <iostream>
@@ -67,7 +68,7 @@ int Searcher::quiescence(int alpha, int beta, int ply, int reached_depth) {
     }
 
     MoveList moves;
-    if (ply < 2 && is_check) {
+    if (is_check) {
         moves = MoveGenerator::generateMoves(board);
     } else {
         moves = MoveGenerator::generateCaptures(board);
@@ -80,6 +81,10 @@ int Searcher::quiescence(int alpha, int beta, int ply, int reached_depth) {
     for (int i = 0; i < moves.size(); i++) {
         if (stop_search) return 0;
         Move move = partialSort(i, moves);
+
+        if (!is_check && move.type() != MoveType::EnPassant) {
+            if (StaticExchange::SEE(move, board) < 0) continue;
+        }
 
         board.makeMove(move);
         if (MoveGenerator::isCheck(board, color)) {
