@@ -352,10 +352,9 @@ Bitboard getAttackers(Square square, const Board& board) {
     Bitboard all_pieces = board.pieces();
 
     // Pawns
-    Bitboard pawns = board.pieces(Piece::Pawn);
-    Bitboard pawn_attacks = getPawnsAttacks(Bitboard(square), Piece::White) |
-                            getPawnsAttacks(Bitboard(square), Piece::Black);
-    attackers |= (pawn_attacks & pawns);
+    Bitboard target_bb(square);
+    attackers |= getPawnsAttacks(target_bb, Piece::Black) & board.pieces(Pieces::WhitePawn);
+    attackers |= getPawnsAttacks(target_bb, Piece::White) & board.pieces(Pieces::BlackPawn);
 
     // Knights
     attackers |= board.pieces(Piece::Knight) & precomputed.knightMoves[square];

@@ -39,3 +39,9 @@ TEST(SEE, KingCanNotRecaptureDefendedPiece) {
     ASSERT_TRUE(board.loadFEN("8/8/4k3/3p4/8/8/3R4/3R3K w - - 0 1"));
     EXPECT_EQ(StaticExchange::SEE(Move({ 3, 1 }, { 3, 4 }), board), 100);
 }
+
+TEST(SEE, PawnDoesNotDefendBackwards) {
+    Board board;
+    board.loadFEN("7k/8/8/4n3/3p4/8/8/4R2K w - - 0 1");
+    EXPECT_EQ(StaticExchange::SEE(Move({ 4, 0 }, { 4, 4 }), board), 320);
+}

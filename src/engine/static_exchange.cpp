@@ -44,7 +44,7 @@ int SEE(Move move, const Board& board) {
     Bitboard occupied = board.pieces();
     Bitboard attackers = MoveGenerator::getAttackers(square, board);
 
-    do {
+    while (true) {
         attackers ^= Bitboard(attacker);
         occupied ^= Bitboard(attacker);
 
@@ -57,11 +57,11 @@ int SEE(Move move, const Board& board) {
         color = Piece::flipColor(color);
         Bitboard pieces = board.pieces(color);
         attacker = getLeastValuableAttacker(attackers & pieces, board, color);
+
         if (attacker == Squares::None) {
             break;
         }
-
-    } while (attacker != Squares::None);
+    }
 
     while (--depth > 0) {
         gain[depth - 1] = -std::max(gain[depth], -gain[depth - 1]);

@@ -70,6 +70,7 @@ int Searcher::quiescence(int alpha, int beta, int ply, int reached_depth) {
 
     MoveList moves;
     if (is_check) {
+        // if (is_check && ply <= 2) {
         moves = MoveGenerator::generateMoves(board);
     } else {
         moves = MoveGenerator::generateCaptures(board);
@@ -84,7 +85,8 @@ int Searcher::quiescence(int alpha, int beta, int ply, int reached_depth) {
         Move move = partialSort(i, moves);
 
         if (!is_check && move.type() != MoveType::EnPassant) {
-            if (StaticExchange::SEE(move, board) < 0) continue;
+            // compensation for bishop - knight difference
+            if (StaticExchange::SEE(move, board) < -50) continue;
         }
 
         board.makeMove(move);
@@ -389,11 +391,11 @@ SearchResult Searcher::findBestMove(int depth, int time) {
             stats.nodes += stats.quiescence_nodes - nodes_before;
 
             if (score <= alpha) {
-                beta = alpha;
+                // beta = alpha;
                 alpha = alpha - delta;
                 delta *= 2;
             } else if (score >= beta) {
-                alpha = beta;
+                // alpha = beta;
                 beta = beta + delta;
                 delta *= 2;
             } else {
