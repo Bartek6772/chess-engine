@@ -127,3 +127,21 @@ TEST(Fen, Pos5) {
     EXPECT_EQ(board.bitboards[Pieces::BlackKnight.value].value, 0x0000240000000000);
     EXPECT_EQ(board.bitboards[Pieces::BlackQueen.value].value, 0x0010000000000000);
 }
+
+TEST(Fen, RejectsIncomplete) {
+    for (const char* fen : { "", "8/8/8/8/8/8/8/8", "4k3/8/8/8/8/8/8/4K3 x - - 0 1" }) {
+        Board board;
+        EXPECT_FALSE(board.loadFEN(fen)) << "FEN: \"" << fen << "\"";
+    }
+}
+
+// TODO: loadFEN does not validate pieces yet, remove DISABLED_ after fixing it
+TEST(Fen, DISABLED_RejectsMissingKings) {
+    Board board;
+    EXPECT_FALSE(board.loadFEN("8/8/8/8/8/8/8/8 w - - 0 1"));
+}
+
+TEST(Fen, DISABLED_RejectsUnknownPiece) {
+    Board board;
+    EXPECT_FALSE(board.loadFEN("4k3/8/8/3x4/8/8/8/4K3 w - - 0 1"));
+}
