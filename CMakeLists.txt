@@ -27,7 +27,6 @@ endif()
 
 add_subdirectory(src/engine)
 add_subdirectory(src/cli)
-add_subdirectory(src/gui)
 add_subdirectory(tests/)
 
 # set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O3 -g -fno-omit-frame-pointer")
