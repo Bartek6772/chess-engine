@@ -6,6 +6,14 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 project(chess)
 
+enable_testing()
+
+option(CHESS_SANITIZE "Enable ASan and UBSan" OFF)
+if(CHESS_SANITIZE)
+    add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all)
+    add_link_options(-fsanitize=address,undefined)
+endif()
+
 add_subdirectory(src/engine)
 add_subdirectory(src/cli)
 add_subdirectory(src/gui)

@@ -1,11 +1,10 @@
-BUILD_DIR="./build"
-TEST_DIR="./build/tests"
-TARGETS=("engine" "engine_tests")
-
-cmake --build "$BUILD_DIR" --target "${TARGETS[@]}" -j
+#!/usr/bin/env bash
+set -e
+cd "$(dirname "$0")"
 
 if [ -n "$1" ]; then
-    ctest --test-dir "$TEST_DIR" -R "$1" --output-on-failure
+    cmake --build --preset debug
+    ctest --preset debug -R "$1"
 else
-    ctest --test-dir "$TEST_DIR" --output-on-failure
+    cmake --workflow --preset debug
 fi

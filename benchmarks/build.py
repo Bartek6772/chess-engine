@@ -1,52 +1,44 @@
 #!/usr/bin/env python3
-
 import argparse
-import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 
-def run_command(cmd, cwd=None, error_msg="Error"):
-    result = subprocess.run(cmd, cwd=cwd, shell=False)
-    if result.returncode != 0:
-        print(f"ERROR: {error_msg}")
-        sys.exit(1)
+SCRIPT_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = SCRIPT_DIR.parent
+ENGINES_DIR = SCRIPT_DIR / "engines"
 
-def build(project_root, script_dir, tag):
-    build_path = project_root / "build"
-    engines_dir = script_dir / "engines"
 
+def run(*cmd):
+    subprocess.run([str(part) for part in cmd], cwd=PROJECT_ROOT, check=True)
+
+
+def save_engine(build_dir, name):
+    ENGINES_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(build_dir / "src" / "cli" / "cli", ENGINES_DIR / name)
+
+
+def build_current():
+    run("cmake", "--workflow", "--preset", "release")
+    save_engine(PROJECT_ROOT / "build" / "release", "dev")
+
+
+def build_tag(tag):
+    source_dir = PROJECT_ROOT / "build" / "tags" / "src"
+    build_dir = PROJECT_ROOT / "build" / "tags" / "build"
+
+    run("git", "worktree", "add", "--detach", source_dir, f"refs/tags/{tag}")
     try:
-        # if build_path.exists():
-        #     shutil.rmtree(build_path)
-
-        run_command([
-            "cmake", "-G", "Ninja",
-            "-S", str(project_root),
-            "-B", str(build_path),
-            "-DCMAKE_BUILD_TYPE=Release"
-        ], error_msg="CMake configuration failed")
-
-        run_command([
-            "cmake", "--build", str(build_path),
-            "--target", "cli",
-            "--config", "Relase",
-            "-j", str(os.cpu_count() or 1)
-        ], error_msg="Build failed")
-
-        engines_dir.mkdir(parents=True, exist_ok=True)
-        source_binary = build_path / "src" / "cli" / "cli"
-        shutil.copy2(source_binary, engines_dir / tag)
-
+        run("cmake", "-G", "Ninja", "-S", source_dir, "-B", build_dir,
+            "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_CXX_COMPILER=clang++")
+        run("cmake", "--build", build_dir, "--target", "cli")
+        save_engine(build_dir, tag)
     finally:
-        print("Returning to original branch...")
+        run("git", "worktree", "remove", "--force", source_dir)
+
 
 def main():
-
-    script_dir = Path(__file__).parent.absolute()
-    project_root = script_dir.parent
-
     parser = argparse.ArgumentParser(
         description="Build tool for chess engine supporting git history"
     )
@@ -55,30 +47,14 @@ def main():
     group.add_argument("--current", action="store_true", help="Build the current version")
     args = parser.parse_args()
 
-    def build_git():
-        if subprocess.check_output(["git", "status", "--porcelain"]).strip():
-            print("Uncommitted changes detected")
-            sys.exit(1)
-        
-        run_command(
-            ["git", "checkout", f"tags/{args.git_tag}", "--detach"], 
-            error_msg="Git checkout failed"
-        )
-
-        build(project_root, script_dir, args.git_tag)
-        run_command(["git", "checkout", "-"], error_msg="Returning failed")
-
-    def build_current():
-        build(project_root, script_dir, "dev")
-
-    if args.current:
-        print("Building current version")
-        build_current()
-    else:
-        print(f"Building from Git Tag: {args.git_tag}")
-        build_git()
-
-    print("Finish")
+    try:
+        if args.current:
+            build_current()
+        else:
+            build_tag(args.git_tag)
+        print("Finished.")
+    except subprocess.CalledProcessError as error:
+        sys.exit(f"ERROR: command failed: {' '.join(error.cmd)}")
 
 if __name__ == "__main__":
     main()
