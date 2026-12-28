@@ -70,7 +70,6 @@ int Searcher::quiescence(int alpha, int beta, int ply, int reached_depth) {
 
     MoveList moves;
     if (is_check) {
-        // if (is_check && ply <= 2) {
         moves = MoveGenerator::generateMoves(board);
     } else {
         moves = MoveGenerator::generateCaptures(board);
@@ -391,11 +390,9 @@ SearchResult Searcher::findBestMove(int depth, int time) {
             stats.nodes += stats.quiescence_nodes - nodes_before;
 
             if (score <= alpha) {
-                // beta = alpha;
                 alpha = alpha - delta;
                 delta *= 2;
             } else if (score >= beta) {
-                // alpha = beta;
                 beta = beta + delta;
                 delta *= 2;
             } else {
@@ -459,13 +456,13 @@ void Searcher::reportInfo(int depth, int score, long time) {
 
     // clang-format off
     std::osyncstream(std::cout) << "info"
-    << " depth " << depth 
-    << " seldepth " << stats.quienscence_depth 
-    << " time " << time
-    << " score cp " << score
-    << " nodes " << stats.nodes
-    << " nps " << nps
-    << " hashfull " << table.fillRate()<< std::endl;
+        << " depth " << depth 
+        << " seldepth " << stats.quienscence_depth 
+        << " time " << time
+        << " score cp " << score
+        << " nodes " << stats.nodes
+        << " nps " << nps
+        << " hashfull " << table.fillRate()<< std::endl;
     // clang-format on
 }
 

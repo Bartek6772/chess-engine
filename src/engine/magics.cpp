@@ -131,7 +131,7 @@ bool is_magic_valid(uint64_t magic, int relevant_bits, std::vector<uint64_t>& bl
 
     int size = 1 << relevant_bits;
     static std::array<uint64_t, 4096> used;
-    used.fill(0);
+    for (int i = 0; i < size; i++) used[i] = 0;
 
     for (int i = 0; i < size; i++) {
         uint64_t index = (blockers[i] * magic) >> (BoardSize - relevant_bits);
@@ -190,8 +190,6 @@ void Magics::generate() {
         rook_magics[sq] = magic;
         rook_masks[sq] = mask;
     }
-
-    blockers.clear();
 
     // Bishop
     for (int sq = 0; sq < BoardSize; sq++) {

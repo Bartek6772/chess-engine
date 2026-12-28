@@ -21,6 +21,19 @@
   15 v1_base                     :     0.0    55.0     200    28
 ```
 
+With v1_base aproximated at 1274 against stockfish 1320.
+
+```
+ # PLAYER     :  RATING  ERROR  POINTS  PLAYED   (%)
+   1 sf1320     :  1320.0   ----    62.5     111    56
+   2 v1_base    :  1274.1   59.6    48.5     111    44
+
+White advantage = -77.89 +/- 30.50
+Draw rate (equal opponents) = 21.60 % +/- 4.13
+```
+
+Which would give v6.1 strength of about 2620 elo. But v1_base is very likely to be rated too high.
+
 ## How to run
 
 Configure, build, test:

@@ -10,6 +10,8 @@
 #include <cstring>
 #include <vector>
 
+constexpr int TT_SIZE_MB = 20;
+
 struct SearchStats {
     unsigned long long nodes = 0;
     unsigned long long quiescence_nodes = 0;
@@ -65,7 +67,7 @@ private:
     bool shouldStop();
     void reportInfo(int depth, int score, long time);
 
-    static inline TranspositionTable table{ 100 };
+    static inline TranspositionTable table{ TT_SIZE_MB };
 
     struct PVLine {
         int count = 0;

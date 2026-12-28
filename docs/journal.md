@@ -204,7 +204,12 @@ Bugfixes:
 Engine improvements:
 - Quienscence search now always searches non captues if king is checked, before it returned false mate
 - Fixed xray attackers in Static Exchange Evaluation
+- Fixed getAttackers incorrect pawn attacks
 
 Workflow improvements:
 - use cmake workflows and presets
 - add more tests
+
+### v6.2 ??
+
+- Reduced TT size to 20 MB
