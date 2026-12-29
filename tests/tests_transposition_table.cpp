@@ -8,7 +8,7 @@ const Move MOVE = Move({ 4, 1 }, { 4, 3 }, MoveType::DoublePush);
 
 TEST(TranspositionTable, ReturnsStoredEntry) {
     TranspositionTable table(1);
-    table.store({ HASH, -123, 7, LOWER_BOUND, MOVE });
+    table.store(MOVE, HASH, -123, 7, LOWER_BOUND);
 
     const TTEntry* entry = table.get(HASH);
     ASSERT_NE(entry, nullptr);
@@ -20,7 +20,7 @@ TEST(TranspositionTable, ReturnsStoredEntry) {
 
 TEST(TranspositionTable, DoesNotReturnOtherPosition) {
     TranspositionTable table(1);
-    table.store({ HASH, 10, 1, EXACT, MOVE });
+    table.store(MOVE, HASH, 10, 1, EXACT);
 
     // Differs only in the lowest bit, so it uses the same index
     EXPECT_EQ(table.get(HASH ^ 1), nullptr);
@@ -28,7 +28,7 @@ TEST(TranspositionTable, DoesNotReturnOtherPosition) {
 
 TEST(TranspositionTable, ClearRemovesEntries) {
     TranspositionTable table(1);
-    table.store({ HASH, 10, 1, EXACT, MOVE });
+    table.store(MOVE, HASH, 10, 1, EXACT);
     table.clear();
 
     EXPECT_EQ(table.get(HASH), nullptr);

@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <functional>
 
+using std::min, std::max;
+
 namespace {
 constexpr int MATE = 30'000;
 constexpr int INF = 100'000;
@@ -133,9 +135,9 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
                     pv_table[ply].push(entry->best_move);
                     return score;
                 } else if (entry->flag == LOWER_BOUND) {
-                    alpha = std::max(alpha, score);
+                    alpha = max(alpha, score);
                 } else if (entry->flag == UPPER_BOUND) {
-                    beta = std::min(beta, score);
+                    beta = min(beta, score);
                 }
 
                 if (alpha >= beta) return score;
@@ -154,7 +156,7 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
         int static_eval = Evaluation::evaluateRelative(board);
 
         // RFP
-        if (!is_check && remaining_depth <= 3 && std::abs(beta) < MATE_THRESHOLD) {
+        if (!is_check && remaining_depth <= 3 && abs(beta) < MATE_THRESHOLD) {
             int margin = 120 * remaining_depth;
 
             if (static_eval >= beta + margin) {
@@ -175,7 +177,7 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
 
         bool null_move_before = board.lastMove().isNull();
 
-        if (!is_check && remaining_depth >= 3 && std::abs(beta) < MATE_THRESHOLD &&
+        if (!is_check && remaining_depth >= 3 && abs(beta) < MATE_THRESHOLD &&
             static_eval >= beta && !null_move_before && notInZugzwang) {
 
             int R = 2 + (remaining_depth / 6);
@@ -268,19 +270,13 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
     if (best_eval <= alpha_original) flag = UPPER_BOUND;
     else if (best_eval >= beta) flag = LOWER_BOUND;
 
-    table.store({
-        board.getHash(),
-        static_cast<int16_t>(scoreToTT(best_eval, ply)),
-        static_cast<uint8_t>(remaining_depth),
-        flag,
-        best_move,
-    });
+    table.store(best_move, board.getHash(), scoreToTT(best_eval, ply), remaining_depth, flag);
 
     return best_eval;
 }
 
 SearchResult Searcher::findBestMove(int depth, int time) {
-    depth = std::min(depth, MaxSearchDepth);
+    depth = min(depth, MaxSearchDepth);
     start_point = std::chrono::steady_clock::now();
     stats = SearchStats();
     time_limit = time;
@@ -293,6 +289,8 @@ SearchResult Searcher::findBestMove(int depth, int time) {
     best_pv.push(panic_move);
 
     constexpr int DEFAULT_DELTA = 100;
+
+    table.newSearch();
 
     int best_score = 0;
     for (int current_depth = 1; current_depth <= depth; current_depth++) {

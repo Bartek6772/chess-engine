@@ -124,7 +124,7 @@ void CLI::go(stringstream& stream) {
             << " score cp " << info.score
             << " nodes " << info.nodes
             << " nps " << info.nps
-            << " hashfull " << table.fillRate()<< std::endl;
+            << " hashfull " << table.fillRate() << std::endl;
         // clang-format on
     });
 
@@ -185,7 +185,7 @@ void CLI::bench(stringstream& stream) {
         cout << "Depth: " << depth << ", Nodes: " << readableNumber(results.stats.nodes)
              << ", Time: " << results.stats.time_ms
              << ", NPS: " << readableNumber(results.stats.nodes_per_second)
-             << ", TT usage: " << tt_usage << "%" << endl;
+             << ", TT usage: " << tt_usage / 10.0 << "%" << endl;
         cout << endl;
 
         table.clear();

@@ -5,11 +5,6 @@
 #include <cstdint>
 #include <string>
 
-// +-----------------+------+--------+--------+
-// |      Score      | Type |   To   |  From  |
-// |       16b       |  4b  |   6b   |   6b   |
-// +-----------------+------+--------+--------+
-
 enum class MoveType : int {
     Normal,
     DoublePush,
