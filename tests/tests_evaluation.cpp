@@ -8,11 +8,12 @@ namespace {
 Board mirror(const Board& board) {
     Board mirrored;
     for (int i = 0; i < BoardSize; i++) {
-        Piece piece = board.squares[i];
+        Piece piece = board.square(Square(i));
         if (piece == Pieces::None) continue;
         mirrored.addPiece(Square(i ^ 56), Piece(piece.type(), Piece::flipColor(piece.color())));
     }
-    mirrored.color_to_move = Piece::flipColor(board.color_to_move);
+    // A new board has white to move, null move passes the turn to black
+    if (board.whiteToMove()) mirrored.makeNullMove();
     return mirrored;
 }
 

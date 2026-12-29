@@ -87,7 +87,7 @@ namespace {
     void generatePieceMoves(
         const Board& board, MoveList& moves, Piece::Type type, bool captures, AttackFn getAttacks) {
 
-        Piece::Color color = board.color_to_move;
+        Piece::Color color = board.colorToMove();
         Bitboard pieces = board.pieces(type, color);
         Bitboard friends = board.pieces(color);
         Bitboard enemies = board.pieces(Piece::flipColor(color));
@@ -139,12 +139,12 @@ namespace {
     }
 
     void generatePawnCaptures(const Board& board, MoveList& moves) {
-        Bitboard enemies = board.pieces(Piece::flipColor(board.color_to_move));
-        Bitboard pawns = board.pieces(Piece::Pawn, board.color_to_move);
+        Bitboard enemies = board.pieces(Piece::flipColor(board.colorToMove()));
+        Bitboard pawns = board.pieces(Piece::Pawn, board.colorToMove());
         int promotion_rank = board.whiteToMove() ? 7 : 0;
 
-        if (board.enpassant_square != Squares::None) {
-            enemies |= Bitboard(board.enpassant_square);
+        if (board.enpassantSquare() != Squares::None) {
+            enemies |= Bitboard(board.enpassantSquare());
         }
 
         Bitboard left_attacks;
@@ -155,7 +155,7 @@ namespace {
                 Square to = attacks.readBit();
                 Square from = to - offset;
 
-                if (to == board.enpassant_square) {
+                if (to == board.enpassantSquare()) {
                     moves.push({ from, to, MoveType::EnPassant });
                 } else {
                     addPawnMove(moves, promotion_rank, from, to);
@@ -180,7 +180,7 @@ namespace {
 
     void generatePawnMoves(const Board& board, MoveList& moves) {
         int dir = board.whiteToMove() ? 1 : -1;
-        Bitboard pawns = board.pieces(Piece::Pawn, board.color_to_move);
+        Bitboard pawns = board.pieces(Piece::Pawn, board.colorToMove());
         Bitboard empty_squares = ~board.pieces();
         int promotion_rank = board.whiteToMove() ? 7 : 0;
 
@@ -211,7 +211,7 @@ namespace {
     }
 
     void generateKingMoves(const Board& board, MoveList& moves, bool captures) {
-        Piece::Color color = board.color_to_move;
+        Piece::Color color = board.colorToMove();
         Bitboard friends = board.pieces(color);
         Bitboard enemies = board.pieces(Piece::flipColor(color));
 
@@ -231,8 +231,8 @@ namespace {
         Piece::Color enemy = Piece::flipColor(color);
 
         auto canCastleThrough = [&](Square sq1, Square sq2) {
-            return board.squares[sq1] == Pieces::None && !isSquareAttackedBy(board, sq1, enemy) &&
-                   board.squares[sq2] == Pieces::None && !isSquareAttackedBy(board, sq2, enemy);
+            return board.square(sq1) == Pieces::None && !isSquareAttackedBy(board, sq1, enemy) &&
+                   board.square(sq2) == Pieces::None && !isSquareAttackedBy(board, sq2, enemy);
         };
 
         using namespace Squares;
@@ -250,13 +250,13 @@ namespace {
         }
 
         if (board.canCastle(q_right) && canCastleThrough(D1 + offset, C1 + offset) &&
-            board.squares[B1 + offset] == Pieces::None) {
+            board.square(B1 + offset) == Pieces::None) {
             moves.push({ base, C1 + offset, MoveType::Castling });
         }
     }
 
     auto filterLegalMoves(Board& board, const MoveList& moves) -> MoveList {
-        Piece::Color color = board.color_to_move;
+        Piece::Color color = board.colorToMove();
         MoveList legal_moves;
 
         for (const Move& move : moves) {

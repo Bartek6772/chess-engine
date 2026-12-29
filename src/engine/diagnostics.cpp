@@ -7,7 +7,7 @@
 void perft(Board& board, Diagnostics::PerftResults& results, int depth) {
 
     auto isCapture = [&](const Move& move) {
-        return board.squares[move.to()] != Pieces::None || move.type() == MoveType::EnPassant;
+        return board.square(move.to()) != Pieces::None || move.type() == MoveType::EnPassant;
     };
 
     auto isCastle = [&](const Move& move) {

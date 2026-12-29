@@ -42,7 +42,7 @@ inline void printBoard(const Board& board) {
     for (int row = BoardLength - 1; row >= 0; row--) {
         for (int col = 0; col < BoardLength; col++) {
             int square = row * BoardLength + col;
-            char symbol = board.squares[square].getSymbol();
+            char symbol = board.square(Square(square)).getSymbol();
             out << setw(2) << symbol;
         }
         out << "  " << row + 1 << endl;

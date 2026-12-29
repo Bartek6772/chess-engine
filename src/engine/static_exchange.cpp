@@ -30,16 +30,16 @@ namespace {
 
 // Move should be a capture but it can not be an enpassant
 int SEE(Move move, const Board& board) {
-    assert(board.squares[move.to()] != Pieces::None);
+    assert(board.square(move.to()) != Pieces::None);
 
     std::array<int, 32> gain{};
     int depth = 0;
 
-    Piece::Color color = board.color_to_move;
+    Piece::Color color = board.colorToMove();
     Square square = move.to();
     Square attacker = move.from();
 
-    gain[0] = Evaluation::getPieceValue(board.squares[square]);
+    gain[0] = Evaluation::getPieceValue(board.square(square));
 
     Bitboard occupied = board.pieces();
     Bitboard attackers = MoveGenerator::getAttackers(square, board);
@@ -52,7 +52,7 @@ int SEE(Move move, const Board& board) {
         attackers |= new_attackers & occupied;
 
         depth++;
-        gain[depth] = Evaluation::getPieceValue(board.squares[attacker]) - gain[depth - 1];
+        gain[depth] = Evaluation::getPieceValue(board.square(attacker)) - gain[depth - 1];
 
         color = Piece::flipColor(color);
         Bitboard pieces = board.pieces(color);

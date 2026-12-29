@@ -3,21 +3,22 @@
 #include "evaluation.hpp"
 #include "move_list.hpp"
 #include "pieces.hpp"
+#include "square.hpp"
 
 void MoveOrderer::scoreMoves(
     const Board& board, MoveList& moves, Move pv_move, const Killers& killers) {
 
     auto mvv_lva = [&](const Move& move) -> int {
-        int from = move.from();
-        int to = move.to();
+        Square from = move.from();
+        Square to = move.to();
 
-        int attacker_value = Evaluation::getPieceValue(board.squares[from]);
+        int attacker_value = Evaluation::getPieceValue(board.square(from));
         int victim_value = 0;
 
         if (move.type() == MoveType::EnPassant) {
             victim_value = Evaluation::PawnValue;
         } else {
-            victim_value = Evaluation::getPieceValue(board.squares[to]);
+            victim_value = Evaluation::getPieceValue(board.square(to));
         }
 
         return victim_value - attacker_value / 10;
@@ -35,8 +36,8 @@ void MoveOrderer::scoreMoves(
     using MoveType::PromotionQueen;
 
     Move response;
-    if (board.history_ptr > 0) {
-        Move previous_move = board.history[board.history_ptr - 1].move;
+    if (board.historySize() > 0) {
+        Move previous_move = board.lastMove();
         response = counter_moves.get(previous_move);
     }
 
@@ -50,7 +51,7 @@ void MoveOrderer::scoreMoves(
             if (move == killers[1])            return KILLER_2;
             if (move == response)              return COUNTER_MOVE;
             if (move.isPromotion())            return MINOR_PROMOTION;
-            return QUIET + history_table.get(move, board.color_to_move);
+            return QUIET + history_table.get(move, board.colorToMove());
             // clang-format on
         }();
 
@@ -66,14 +67,14 @@ void MoveOrderer::onBetaCutoff(
     killer_moves[ply][1] = killer_moves[ply][0];
     killer_moves[ply][0] = move;
 
-    Piece::Color color = board.color_to_move;
+    Piece::Color color = board.colorToMove();
     history_table.reward(remaining_depth, move, color);
     for (Move failed_move : failed_quiets) {
         history_table.penaltise(remaining_depth, failed_move, color);
     }
 
     if (ply > 0) {
-        Move previous_move = board.history[board.history_ptr - 1].move;
+        Move previous_move = board.lastMove();
         counter_moves.update(previous_move, move);
     }
 }

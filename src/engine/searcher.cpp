@@ -52,7 +52,7 @@ int Searcher::quiescence(int alpha, int beta, int ply, int reached_depth) {
         return 0;
     }
 
-    Piece::Color color = board.color_to_move;
+    Piece::Color color = board.colorToMove();
     bool is_check = MoveGenerator::isCheck(board, color);
 
     if (!is_check) {
@@ -113,7 +113,7 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
         return 0;
     }
 
-    if (board.halfmove_clock >= 100 || (ply > 0 && board.isRepetition())) {
+    if (board.halfMoveClock() >= 100 || (ply > 0 && board.isRepetition())) {
         return 0;
     }
 
@@ -121,7 +121,7 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
     int remaining_depth = depth - ply;
     Move tt_move = Move();
 
-    const TTEntry* entry = table.get(board.hash);
+    const TTEntry* entry = table.get(board.getHash());
     if (entry) {
         tt_move = entry->best_move;
 
@@ -147,10 +147,10 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
         return quiescence(alpha, beta, 0, ply);
     }
 
-    Piece::Color color = board.color_to_move;
+    Piece::Color color = board.colorToMove();
 
     if constexpr (node_type == NON_PV) {
-        bool is_check = MoveGenerator::isCheck(board, board.color_to_move);
+        bool is_check = MoveGenerator::isCheck(board, board.colorToMove());
         int static_eval = Evaluation::evaluateRelative(board);
 
         // RFP
@@ -173,7 +173,7 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
             return pieces >= 2 || rooks > 0 || queens > 0;
         }();
 
-        bool null_move_before = board.history[board.history_ptr - 1].move.isNull();
+        bool null_move_before = board.lastMove().isNull();
 
         if (!is_check && remaining_depth >= 3 && std::abs(beta) < MATE_THRESHOLD &&
             static_eval >= beta && !null_move_before && notInZugzwang) {
@@ -269,7 +269,7 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
     else if (best_eval >= beta) flag = LOWER_BOUND;
 
     table.store({
-        board.hash,
+        board.getHash(),
         static_cast<int16_t>(scoreToTT(best_eval, ply)),
         static_cast<uint8_t>(remaining_depth),
         flag,

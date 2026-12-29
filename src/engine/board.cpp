@@ -4,11 +4,28 @@
 #include "move.hpp"
 #include "pieces.hpp"
 #include "square.hpp"
+#include <array>
 #include <cassert>
 #include <cctype>
-#include <sstream>
-#include <string>
-#include <vector>
+
+namespace {
+std::pair<Square, Square> rookCastlingSquares(Square king_target) {
+    int rank = king_target.rank();
+    if (king_target == Squares::G1 || king_target == Squares::G8) {
+        return { Square(7, rank), Square(5, rank) };
+    } else {
+        return { Square(0, rank), Square(3, rank) };
+    }
+}
+
+Square getEnpassant(Move move, bool whiteToMove) {
+    if (whiteToMove) {
+        return move.to() - BoardLength;
+    } else {
+        return move.to() + BoardLength;
+    }
+}
+} // namespace
 
 Board::Board() {
     clear();
@@ -57,119 +74,9 @@ void Board::movePiece(Square from, Square to) {
     hash ^= hashes.piece_square[piece.value][to];
 }
 
-auto Board::loadFEN(const std::string& fen) -> bool {
-    // TODO: handle errors and invalid strings, maybe return bool as veryfication
-
-    clear();
-
-    std::vector<std::string> parts;
-    std::stringstream stream(fen);
-    std::string str;
-
-    while (std::getline(stream, str, ' ')) {
-        parts.push_back(str);
-    }
-
-    if (parts.size() > 6) {
-        return false;
-    }
-
-    { // 1. Position part
-        if (parts.size() < 1) {
-            return false;
-        }
-
-        int row = BoardLength - 1;
-        int col = 0;
-
-        for (char c : parts[0]) {
-            if (c == '/') {
-                row -= 1;
-                col = 0;
-            } else if (std::isdigit(c) != 0) {
-                col += c - '0';
-            } else {
-                Piece piece = Piece::getPiece(c);
-                addPiece(Square(col, row), piece);
-                col++;
-            }
-        }
-    }
-
-    { // 2. Side to move
-        if (parts.size() < 2) {
-            return false;
-        }
-
-        if (parts[1] == "w") {
-            color_to_move = Piece::White;
-        } else if (parts[1] == "b") {
-            color_to_move = Piece::Black;
-        } else {
-            return false;
-        }
-    }
-
-    { // 3. Castling rights
-        if (parts.size() < 3) {
-            return false;
-        }
-
-        castling_rights = 0;
-        for (char c : parts[2]) {
-            switch (c) {
-                case 'K': castling_rights |= white_king_castle; break;
-                case 'k': castling_rights |= black_king_castle; break;
-                case 'Q': castling_rights |= white_queen_castle; break;
-                case 'q': castling_rights |= black_queen_castle; break;
-            }
-        }
-    }
-
-    { // 4. Enpassant
-        if (parts.size() < 4) {
-            return false;
-        }
-
-        if (parts[3] != "-") {
-            int file = parts[3][0] - 'a';
-            int rank = parts[3][1] - '1';
-            enpassant_square = Square(file, rank);
-        } else {
-            enpassant_square = Squares::None;
-        }
-    }
-
-    { // 5. 50 moves rule counter
-        if (parts.size() < 5) {
-            return false;
-        }
-        halfmove_clock = std::stoi(parts[4]);
-    }
-
-    { // 6. Total moves counter
-        if (parts.size() < 6) {
-            return false;
-        }
-        // fullmove_number = std::stoi(parts[5]);
-    }
-
-    hash ^= hashes.castling_rights[castling_rights];
-
-    if (!whiteToMove()) {
-        hash ^= hashes.side_to_move;
-    }
-
-    if (enpassant_square != Squares::None) {
-        hash ^= hashes.enpassant_file[enpassant_square.file()];
-    }
-
-    return true;
-}
-
 void Board::makeMove(const Move& move) {
     assert(!move.isNull());
-    assert(history_ptr < MAX_GAME_MOVES);
+    assert(history_ptr < MaxMovesPerGame);
 
     Piece piece = squares[move.from()];
     Piece capture = squares[move.to()];
@@ -184,21 +91,8 @@ void Board::makeMove(const Move& move) {
     };
     history[history_ptr++] = new_state;
 
-    switch (move.from()) {
-        case Squares::E1: castling_rights &= ~(white_king_castle | white_queen_castle); break;
-        case Squares::E8: castling_rights &= ~(black_king_castle | black_queen_castle); break;
-        case Squares::A1: castling_rights &= ~white_queen_castle; break;
-        case Squares::H1: castling_rights &= ~white_king_castle; break;
-        case Squares::A8: castling_rights &= ~black_queen_castle; break;
-        case Squares::H8: castling_rights &= ~black_king_castle; break;
-    }
-
-    switch (move.to()) {
-        case Squares::A1: castling_rights &= ~white_queen_castle; break;
-        case Squares::H1: castling_rights &= ~white_king_castle; break;
-        case Squares::A8: castling_rights &= ~black_queen_castle; break;
-        case Squares::H8: castling_rights &= ~black_king_castle; break;
-    }
+    castling_rights &= castling_masks[move.from()];
+    castling_rights &= castling_masks[move.to()];
 
     if (capture != Pieces::None) {
         removePiece(move.to());
@@ -221,24 +115,7 @@ void Board::makeMove(const Move& move) {
     } else {
 
         if (move.type() == MoveType::Castling) {
-            Square rook_start;
-            Square rook_target;
-            int rank = move.to().rank();
-
-            if (move.to() == Squares::G1 || move.to() == Squares::G8) {
-                rook_start = Square(7, rank);
-                rook_target = Square(5, rank);
-            } else {
-                rook_start = Square(0, rank);
-                rook_target = Square(3, rank);
-            }
-
-            if (whiteToMove()) {
-                castling_rights &= ~(white_queen_castle | white_king_castle);
-            } else {
-                castling_rights &= ~(black_queen_castle | black_king_castle);
-            }
-
+            auto [rook_start, rook_target] = rookCastlingSquares(move.to());
             movePiece(rook_start, rook_target);
         }
 
@@ -254,11 +131,7 @@ void Board::makeMove(const Move& move) {
         }
 
         if (move.type() == MoveType::DoublePush) {
-            if (whiteToMove()) {
-                enpassant_square = move.to() - BoardLength;
-            } else {
-                enpassant_square = move.to() + BoardLength;
-            }
+            enpassant_square = getEnpassant(move, whiteToMove());
         } else {
             enpassant_square = Squares::None;
         }
@@ -307,29 +180,12 @@ void Board::unmakeMove() {
     } else {
 
         if (move.type() == MoveType::Castling) {
-            Square rook_start;
-            Square rook_target;
-            int rank = move.to().rank();
-
-            if (move.to() == Squares::G1 || move.to() == Squares::G8) {
-                rook_start = Square(7, rank);
-                rook_target = Square(5, rank);
-            } else {
-                rook_start = Square(0, rank);
-                rook_target = Square(3, rank);
-            }
-
+            auto [rook_start, rook_target] = rookCastlingSquares(move.to());
             movePiece(rook_target, rook_start);
         }
 
         if (move.type() == MoveType::EnPassant) {
-            const Square enpassant = [&]() {
-                if (whiteToMove()) {
-                    return move.to() - BoardLength;
-                } else {
-                    return move.to() + BoardLength;
-                }
-            }();
+            Square enpassant = getEnpassant(move, whiteToMove());
             addPiece(enpassant, Piece(Piece::Pawn, Piece::flipColor(color_to_move)));
         }
 

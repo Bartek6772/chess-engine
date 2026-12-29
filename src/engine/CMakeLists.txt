@@ -1,5 +1,6 @@
 add_library(engine STATIC 
     board.cpp
+    board_fen.cpp
     precomputed.cpp
     move_generator.cpp
     magics.cpp

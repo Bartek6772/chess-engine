@@ -1,4 +1,5 @@
 #include "board.hpp"
+#include "constants.hpp"
 #include "move_generator.hpp"
 #include "test_utils.hpp"
 #include <array>
@@ -8,17 +9,17 @@
 namespace {
 
 uint64_t computeHash(const Board& board) {
-    const Hashes& hashes = Board::hashes;
-    uint64_t hash = hashes.castling_rights[board.castling_rights];
+    static const Hashes hashes; // constant seed, so the values are the same as in Board
+    uint64_t hash = hashes.castling_rights[castlingRights(board)];
 
     for (int i = 0; i < BoardSize; i++) {
-        Piece piece = board.squares[i];
+        Piece piece = board.square(Square(i));
         if (piece != Pieces::None) hash ^= hashes.piece_square[piece.value][i];
     }
 
     if (!board.whiteToMove()) hash ^= hashes.side_to_move;
-    if (board.enpassant_square != Squares::None) {
-        hash ^= hashes.enpassant_file[board.enpassant_square.file()];
+    if (board.enpassantSquare() != Squares::None) {
+        hash ^= hashes.enpassant_file[board.enpassantSquare().file()];
     }
     return hash;
 }
@@ -29,27 +30,41 @@ void expectConsistent(const Board& board) {
     std::array<Bitboard, 2> by_color{};
 
     for (int i = 0; i < BoardSize; i++) {
-        Piece piece = board.squares[i];
+        Piece piece = board.square(Square(i));
         if (piece == Pieces::None) continue;
         bitboards[piece.value] |= Bitboard(Square(i));
         by_color[piece.color()] |= Bitboard(Square(i));
     }
 
-    EXPECT_EQ(board.hash, computeHash(board));
-    EXPECT_TRUE(board.bitboards == bitboards);
-    EXPECT_TRUE(board.pieces_by_color == by_color);
+    EXPECT_EQ(board.getHash(), computeHash(board));
+    for (Piece::Color color : { Piece::White, Piece::Black }) {
+        EXPECT_EQ(board.pieces(color).value, by_color[color].value);
+        for (int type = Piece::Pawn; type <= Piece::King; type++) {
+            Piece piece(static_cast<Piece::Type>(type), color);
+            EXPECT_EQ(board.pieces(piece).value, bitboards[piece.value].value)
+                << "piece: " << piece.getSymbol();
+        }
+    }
 }
 
 void expectSameState(const Board& actual, const Board& expected) {
-    EXPECT_TRUE(actual.squares == expected.squares);
-    EXPECT_TRUE(actual.bitboards == expected.bitboards);
-    EXPECT_TRUE(actual.pieces_by_color == expected.pieces_by_color);
-    EXPECT_EQ(actual.color_to_move, expected.color_to_move);
-    EXPECT_EQ(actual.enpassant_square, expected.enpassant_square);
-    EXPECT_EQ(actual.castling_rights, expected.castling_rights);
-    EXPECT_EQ(actual.halfmove_clock, expected.halfmove_clock);
-    EXPECT_EQ(actual.history_ptr, expected.history_ptr);
-    EXPECT_EQ(actual.hash, expected.hash);
+    for (int i = 0; i < BoardSize; i++) {
+        EXPECT_TRUE(actual.square(Square(i)) == expected.square(Square(i))) << "square: " << i;
+    }
+    for (Piece::Color color : { Piece::White, Piece::Black }) {
+        EXPECT_EQ(actual.pieces(color).value, expected.pieces(color).value);
+        for (int type = Piece::Pawn; type <= Piece::King; type++) {
+            Piece piece(static_cast<Piece::Type>(type), color);
+            EXPECT_EQ(actual.pieces(piece).value, expected.pieces(piece).value)
+                << "piece: " << piece.getSymbol();
+        }
+    }
+    EXPECT_EQ(actual.colorToMove(), expected.colorToMove());
+    EXPECT_EQ(actual.enpassantSquare(), expected.enpassantSquare());
+    EXPECT_EQ(castlingRights(actual), castlingRights(expected));
+    EXPECT_EQ(actual.halfMoveClock(), expected.halfMoveClock());
+    EXPECT_EQ(actual.historySize(), expected.historySize());
+    EXPECT_EQ(actual.getHash(), expected.getHash());
 }
 
 } // namespace
@@ -57,7 +72,7 @@ void expectSameState(const Board& actual, const Board& expected) {
 TEST(BoardState, RandomGamesStayConsistent) {
     constexpr int GAMES = 20;
     constexpr int MAX_PLIES = 150;
-    std::mt19937 rng(2026); // constant seed, so failures are reproducible
+    std::mt19937 rng(HashesSeed); // constant seed, so failures are reproducible
 
     for (int game = 0; game < GAMES; game++) {
         Board board;
@@ -92,7 +107,7 @@ TEST(BoardState, NullMoveRestoresState) {
 
     board.makeNullMove();
     EXPECT_FALSE(board.whiteToMove());
-    EXPECT_EQ(board.enpassant_square, Squares::None);
+    EXPECT_EQ(board.enpassantSquare(), Squares::None);
     expectConsistent(board);
 
     board.unmakeNullMove();

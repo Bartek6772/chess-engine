@@ -20,14 +20,12 @@ struct Bitboard {
     constexpr Bitboard operator~() const { return Bitboard(~value); }
     explicit operator bool() const { return value != 0; }
 
-    // TODO: Try to come up with and idea how to use constants to represent mask - circular dependency issue
     constexpr Bitboard shift_north() const { return Bitboard(value << 8); }
     constexpr Bitboard shift_south() const { return Bitboard(value >> 8); }
     constexpr Bitboard shift_north_east() const;
     constexpr Bitboard shift_north_west() const;
     constexpr Bitboard shift_south_east() const;
     constexpr Bitboard shift_south_west() const;
-
     // clang-format on
 
     inline void clear() {

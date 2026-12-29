@@ -11,7 +11,7 @@ struct Hashes {
     uint64_t side_to_move;
 
     Hashes() {
-        std::mt19937_64 rng(2026);
+        std::mt19937_64 rng(HashesSeed);
 
         for (auto& piece : piece_square) {
             for (auto& square : piece) {
