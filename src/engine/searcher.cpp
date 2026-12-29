@@ -3,6 +3,7 @@
 #include "evaluation.hpp"
 #include "move.hpp"
 #include "move_generator.hpp"
+#include "move_list.hpp"
 #include "pieces.hpp"
 #include "static_exchange.hpp"
 #include <algorithm>
@@ -28,15 +29,15 @@ int scoreFromTT(int score, int ply) {
     return score;
 }
 
-Move partialSort(int index, MoveList& moves) {
+Move partialSort(int index, ScoredMoveList& moves) {
     int best_index = index;
     for (int j = index + 1; j < moves.size(); j++) {
-        if (moves[j].score() > moves[best_index].score()) {
+        if (moves[j].score > moves[best_index].score) {
             best_index = j;
         }
     }
     std::swap(moves[best_index], moves[index]);
-    return moves[index];
+    return moves[index].move;
 }
 } // namespace
 
@@ -54,6 +55,7 @@ int Searcher::quiescence(int alpha, int beta, int ply, int reached_depth) {
 
     Piece::Color color = board.colorToMove();
     bool is_check = MoveGenerator::isCheck(board, color);
+    bool has_legal_move = false;
 
     if (!is_check) {
         int stand_pat = Evaluation::evaluateRelative(board);
@@ -68,13 +70,11 @@ int Searcher::quiescence(int alpha, int beta, int ply, int reached_depth) {
         moves = MoveGenerator::generateCaptures(board);
     }
 
-    move_orderer.scoreQuienscence(board, moves);
+    ScoredMoveList scoredMoves = move_orderer.scoreQuienscence(board, moves);
 
-    bool has_legal_move = false;
-
-    for (int i = 0; i < moves.size(); i++) {
+    for (int i = 0; i < scoredMoves.size(); i++) {
         if (stop_search) return 0;
-        Move move = partialSort(i, moves);
+        Move move = partialSort(i, scoredMoves);
 
         if (!is_check && move.type() != MoveType::EnPassant) {
             // compensation for bishop - knight difference
@@ -191,7 +191,7 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
     }
 
     MoveList moves = MoveGenerator::generateMoves(board);
-    move_orderer.score(board, moves, tt_move, ply);
+    ScoredMoveList scoredMoves = move_orderer.score(board, moves, tt_move, ply);
 
     int best_eval = -INF;
     int alpha_original = alpha;
@@ -199,9 +199,9 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
     Move best_move;
     MoveList quiet_moves_tried;
 
-    for (int i = 0; i < moves.size(); i++) {
+    for (int i = 0; i < scoredMoves.size(); i++) {
         if (stop_search) return 0;
-        Move move = partialSort(i, moves);
+        Move move = partialSort(i, scoredMoves);
 
         board.makeMove(move);
         if (MoveGenerator::isCheck(board, color)) {
@@ -288,8 +288,8 @@ SearchResult Searcher::findBestMove(int depth, int time) {
     move_orderer.clear();
 
     MoveList initial_moves = MoveGenerator::generateLegalMoves(board);
-    move_orderer.score(board, initial_moves, Move(), 0);
-    Move panic_move = partialSort(0, initial_moves);
+    ScoredMoveList scoredMoves = move_orderer.score(board, initial_moves, Move(), 0);
+    Move panic_move = partialSort(0, scoredMoves);
     best_pv.push(panic_move);
 
     constexpr int DEFAULT_DELTA = 100;

@@ -2,6 +2,7 @@
 
 #include "square.hpp"
 #include <cassert>
+#include <cstdint>
 #include <string>
 
 // +-----------------+------+--------+--------+
@@ -21,11 +22,10 @@ enum class MoveType : int {
 };
 
 struct Move {
-    unsigned int data;
+    uint16_t data;
 
     static constexpr int square_mask = 0x3F;
     static constexpr int type_mask = 0xF;
-    static constexpr int half_mask = 0xFFFF;
 
     inline Square from() const {
         return Square(data & square_mask);
@@ -39,11 +39,7 @@ struct Move {
         return static_cast<MoveType>((data >> 12) & type_mask);
     }
 
-    inline int score() const {
-        return data >> 16;
-    }
-
-    [[nodiscard]] auto toString() const -> std::string {
+    [[nodiscard]] std::string toString() const {
         if (isNull()) return "0000";
 
         std::string move{};
@@ -71,21 +67,16 @@ struct Move {
         data = (from) | (to << 6) | ((int)type << 12);
     }
 
-    void setScore(int score) {
-        assert(score < ((1 << 16) - 1));
-        data = (score << 16) | (data & half_mask);
-    }
-
     auto operator==(const Move other) const -> bool {
-        return (data & half_mask) == (other.data & half_mask);
+        return (data) == (other.data);
     }
 
     auto operator!=(const Move other) const -> bool {
-        return (data & half_mask) != (other.data & half_mask);
+        return (data) != (other.data);
     }
 
     bool isNull() const {
-        return (data & half_mask) == 0;
+        return (data) == 0;
     }
 
     bool isPromotion() const {
@@ -97,4 +88,9 @@ struct Move {
             default: return false;
         }
     }
+};
+
+struct ScoredMove {
+    Move move;
+    uint16_t score = 0;
 };

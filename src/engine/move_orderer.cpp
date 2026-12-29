@@ -1,12 +1,14 @@
 #include "move_orderer.hpp"
 #include "board.hpp"
 #include "evaluation.hpp"
+#include "move.hpp"
 #include "move_list.hpp"
 #include "pieces.hpp"
 #include "square.hpp"
+#include <cstdint>
 
-void MoveOrderer::scoreMoves(
-    const Board& board, MoveList& moves, Move pv_move, const Killers& killers) {
+ScoredMoveList MoveOrderer::scoreMoves(
+    const Board& board, const MoveList& moves, Move pv_move, const Killers& killers) {
 
     auto mvv_lva = [&](const Move& move) -> int {
         Square from = move.from();
@@ -23,6 +25,8 @@ void MoveOrderer::scoreMoves(
 
         return victim_value - attacker_value / 10;
     };
+
+    ScoredMoveList scoredMoves;
 
     constexpr int PV_MOVE = 30'000;
     constexpr int QUEEN_PROMOTION = 29'000;
@@ -41,8 +45,8 @@ void MoveOrderer::scoreMoves(
         response = counter_moves.get(previous_move);
     }
 
-    for (Move& move : moves) {
-        int score = [&]() {
+    for (const Move& move : moves) {
+        uint16_t score = [&]() {
             // clang-format off
             if (move == pv_move)               return PV_MOVE;
             if (move.type() == PromotionQueen) return QUEEN_PROMOTION;
@@ -55,8 +59,9 @@ void MoveOrderer::scoreMoves(
             // clang-format on
         }();
 
-        move.setScore(score);
+        scoredMoves.push({ move, score });
     }
+    return scoredMoves;
 }
 
 void MoveOrderer::onBetaCutoff(

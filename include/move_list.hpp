@@ -3,11 +3,12 @@
 #include "move.hpp"
 #include <array>
 
-struct MoveList {
-    std::array<Move, 256> moves;
+template <typename T>
+struct FixedList {
+    std::array<T, 256> moves;
     int count = 0;
 
-    void push(Move move) {
+    void push(T move) {
         moves[count++] = move;
     }
 
@@ -15,27 +16,30 @@ struct MoveList {
         return count;
     }
 
-    Move* begin() {
+    T* begin() {
         return moves.begin();
     }
 
-    Move* end() {
+    T* end() {
         return moves.begin() + count;
     }
 
-    const Move* begin() const {
+    const T* begin() const {
         return moves.begin();
     }
 
-    const Move* end() const {
+    const T* end() const {
         return moves.begin() + count;
     }
 
-    Move& operator[](int i) {
+    T& operator[](int i) {
         return moves[i];
     }
 
-    const Move& operator[](int i) const {
+    const T& operator[](int i) const {
         return moves[i];
     }
 };
+
+using MoveList = FixedList<Move>;
+using ScoredMoveList = FixedList<ScoredMove>;

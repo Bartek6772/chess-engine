@@ -12,7 +12,7 @@ struct TTEntry {
     int16_t score = 0; // 2
     uint8_t depth = 0; // 1
     NodeFlag flag{};   // 1
-    Move best_move;    // 4
+    Move best_move;    // 2
 };
 
 class TranspositionTable {

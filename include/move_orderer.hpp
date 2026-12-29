@@ -1,6 +1,7 @@
 #pragma once
 
 #include "board.hpp"
+#include "move.hpp"
 #include "move_list.hpp"
 
 struct HistoryTable {
@@ -59,11 +60,11 @@ public:
     void onBetaCutoff(
         const Board& board, Move move, const MoveList& failed_quiets, int ply, int remaining_depth);
 
-    void score(const Board& board, MoveList& moves, Move pv_move, int ply) {
-        scoreMoves(board, moves, pv_move, killer_moves[ply]);
+    ScoredMoveList score(const Board& board, const MoveList& moves, Move pv_move, int ply) {
+        return scoreMoves(board, moves, pv_move, killer_moves[ply]);
     }
-    void scoreQuienscence(const Board& board, MoveList& moves) {
-        scoreMoves(board, moves, Move(), {});
+    ScoredMoveList scoreQuienscence(const Board& board, const MoveList& moves) {
+        return scoreMoves(board, moves, Move(), {});
     }
 
     void clear() {
@@ -81,5 +82,6 @@ private:
     HistoryTable history_table{};
     CounterMoveHistory counter_moves{};
 
-    void scoreMoves(const Board& board, MoveList& moves, Move pv_move, const Killers& killers);
+    ScoredMoveList scoreMoves(
+        const Board& board, const MoveList& moves, Move pv_move, const Killers& killers);
 };
