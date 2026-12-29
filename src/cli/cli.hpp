@@ -6,7 +6,7 @@
 #include <string>
 #include <thread>
 
-const std::string engine_version = "v6.1";
+const std::string engine_version = "v7";
 const int TT_SIZE_MB = 20;
 
 struct CLI {

@@ -14,13 +14,18 @@ def version_key(name: str):
 
 def main():
     parser = argparse.ArgumentParser(description="Tool for running chess engine matches")
-    parser.add_argument("engine1", help="Name of the first engine")
-    parser.add_argument("-g", "--games", type=int, default=20, help="Number of games")
+    parser.add_argument("engine1", nargs="?", help="Name of the first engine, optional with --all")
+    parser.add_argument("-g", "--games", type=int, default=20, help="Number of rounds per pair, each round is 2 games")
     parser.add_argument("-t", "--time", type=str, default="5+0.1", help="Time control")
-    parser.add_argument("-o", "--opponents", type=int, default=3, help="Play against number of latest versions")
+    parser.add_argument("-o", "--opponents", type=int, help="Play against number of latest versions (default: 3, with --all: every engine)")
     parser.add_argument("-d", "--dir", type=str, default=".", help="Directory for script to use")
-    parser.add_argument("-a", "--all", action="store_true", help="Play against each other")
+    parser.add_argument("-a", "--all", action="store_true", help="All engines play against each other")
     args = parser.parse_args()
+
+    if args.engine1 is None and not args.all:
+        parser.error("engine1 is required unless --all is used")
+    if args.opponents is not None and args.opponents < 1:
+        parser.error("--opponents must be at least 1")
 
     engine1 = args.engine1
     games = args.games
@@ -30,34 +35,43 @@ def main():
     script_dir = Path(__file__).parent.absolute()
     results_dir = script_dir / dir / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
-    results_file = results_dir / f"{engine1}_gauntlet.pgn"
     engines_dir = script_dir / dir / "engines"
 
-    command = [
-        "./tools/fastchess",
-        "-engine", f"cmd=./{dir}/engines/{engine1}", f"name={engine1}",
-    ]
-
     engines = [p.name for p in engines_dir.glob("*")]
+    engines.sort(key=version_key)
 
-    if engines.count(engine1) == 0:
+    if engine1 is not None and engine1 not in engines:
         print(f"Engine {engine1} isn't present in {engines_dir}")
         return
 
-    # engines.remove(engine1)
-    engines.sort(key=version_key)
-    opponents = [eng for eng in engines if eng != engine1][(-args.opponents):]
+    opponents = [eng for eng in engines if eng != engine1]
+    if args.opponents is not None:
+        opponents = opponents[-args.opponents:]
+    elif not args.all:
+        opponents = opponents[-3:]
 
-    # engine_idx = engines.index(engine1)
-    # opponents = engines[max(0, engine_idx - args.opponents):engine_idx]
-    print("Opponents:\n" + "\n".join(opponents))
+    # in gauntlet the first engine plays against all the others
+    players = opponents if engine1 is None else [engine1] + opponents
+    if len(players) < 2:
+        print(f"At least 2 engines are needed in {engines_dir}")
+        return
 
-    for eng in opponents:
-        command.append("-engine")
-        command.append(f"cmd=./{dir}/engines/{eng}")
-        command.append(f"name={eng}")
+    if args.all:
+        mode = "roundrobin"
+        pairs = len(players) * (len(players) - 1) // 2
+        results_file = results_dir / "all_roundrobin.pgn"
+    else:
+        mode = "gauntlet"
+        pairs = len(opponents)
+        results_file = results_dir / f"{engine1}_gauntlet.pgn"
 
-    mode = "gauntlet" if not args.all else "roundrobin"
+    print("Players:\n" + "\n".join(players))
+    # -repeat plays every opening twice, with colors reversed
+    print(f"Mode: {mode}, total games: {pairs * games * 2}")
+
+    command = ["./tools/fastchess"]
+    for eng in players:
+        command += ["-engine", f"cmd=./{dir}/engines/{eng}", f"name={eng}"]
 
     command += [
         "-tournament", mode,
@@ -69,16 +83,13 @@ def main():
         "-pgnout", f"file={results_file}",
     ]
 
-    # print(engines)
-    # print(opponents)
-    # return
-
     subprocess.run(command)
     
     files = [str(p) for p in results_dir.glob("*_gauntlet.pgn")]
+    files += [str(p) for p in results_dir.glob("*_roundrobin.pgn")]
     leaderboard = results_dir / "leaderboard.txt"
 
-    baseline = "v1_base" if engines.count("v1_fixed") else engine1
+    baseline = "v1_base" if engines.count("v1_fixed") else players[0]
 
     subprocess.run([
         "./tools/ordo",

@@ -3,6 +3,7 @@
 #include "board.hpp"
 #include "move.hpp"
 #include "move_list.hpp"
+#include <array>
 
 struct HistoryTable {
     std::array<std::array<std::array<int, BoardSize>, BoardSize>, 2> table;

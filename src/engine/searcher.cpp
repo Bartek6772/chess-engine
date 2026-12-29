@@ -7,6 +7,7 @@
 #include "pieces.hpp"
 #include "static_exchange.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 
@@ -150,9 +151,9 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
     }
 
     Piece::Color color = board.colorToMove();
+    bool is_check = MoveGenerator::isCheck(board, board.colorToMove());
 
     if constexpr (node_type == NON_PV) {
-        bool is_check = MoveGenerator::isCheck(board, board.colorToMove());
         int static_eval = Evaluation::evaluateRelative(board);
 
         // RFP
@@ -197,13 +198,16 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
 
     int best_eval = -INF;
     int alpha_original = alpha;
-    bool first_move = true;
     Move best_move;
     MoveList quiet_moves_tried;
+    int moves_searched = 0;
 
     for (int i = 0; i < scoredMoves.size(); i++) {
         if (stop_search) return 0;
         Move move = partialSort(i, scoredMoves);
+
+        bool is_capture = board.isCapture(move);
+        bool is_quiet = !is_capture;
 
         board.makeMove(move);
         if (MoveGenerator::isCheck(board, color)) {
@@ -212,22 +216,34 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
         }
 
         int eval = 0;
-        if constexpr (node_type == ROOT || node_type == PV) {
-            if (first_move) {
-                eval = -negamax<PV>(depth, ply + 1, -beta, -alpha);
-                first_move = false;
-            } else {
-                eval = -negamax<NON_PV>(depth, ply + 1, -alpha - 1, -alpha);
 
-                if (eval > alpha && eval < beta) {
-                    eval = -negamax<PV>(depth, ply + 1, -beta, -alpha);
-                }
-            }
+        constexpr NodeType child = (node_type == NON_PV) ? NON_PV : PV;
+
+        if (moves_searched == 0) {
+            eval = -negamax<child>(depth, ply + 1, -beta, -alpha);
         } else {
-            eval = -negamax<NON_PV>(depth, ply + 1, -beta, -alpha);
+            int r = 0;
+            if (remaining_depth >= 3 && moves_searched > 3 && is_quiet && !is_check) {
+                r = 0.99 + std::log(remaining_depth) * std::log(moves_searched) / 3.14;
+                if (node_type != NON_PV) r = r * 2 / 3;
+                r = std::clamp(r, 0, remaining_depth - 2);
+            }
+
+            // Zero Window
+            eval = -negamax<NON_PV>(depth - r, ply + 1, -alpha - 1, -alpha);
+
+            // Zero Window without reduction
+            if (r > 0 && eval > alpha) {
+                eval = -negamax<NON_PV>(depth, ply + 1, -alpha - 1, -alpha);
+            }
+
+            if (node_type != NON_PV && eval > alpha && eval < beta) {
+                eval = -negamax<PV>(depth, ply + 1, -beta, -alpha);
+            }
         }
 
         board.unmakeMove();
+        moves_searched++;
 
         if (eval > best_eval) {
             best_eval = eval;
@@ -250,7 +266,7 @@ int Searcher::negamax(int depth, int ply, int alpha, int beta) {
             break;
         }
 
-        if (!board.isCapture(move)) {
+        if (is_quiet) {
             quiet_moves_tried.push(move);
         }
     }

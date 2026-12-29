@@ -210,6 +210,10 @@ Workflow improvements:
 - use cmake workflows and presets
 - add more tests
 
-### v6.2 ??
+### v7 LMR
 
 - Reduced TT size to 20 MB
+- Separated Move and ScoredMove
+- Doubled TT capacity within the same size
+- Added clusters and replacement startegy to the TT
+- LMR
