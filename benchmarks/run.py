@@ -14,6 +14,8 @@ def main():
     parser.add_argument("-r", "--regression", action="store_true", help="Do regression test")
     parser.add_argument("-f", "--fixed", action="store_true", help="Play all games, use to tell the elo difference")
     parser.add_argument("-s", "--save", action="store_true", help="Save results of this game")
+    parser.add_argument("-c", "--concurrency", type=int, default=8, help="Number of games played at once")
+    parser.add_argument("--fastchess", default="./tools/fastchess", help="Path to fastchess")
 
     args = parser.parse_args()
 
@@ -32,11 +34,11 @@ def main():
         hypothesis = (-40, 0)
 
     command = [
-        "./tools/fastchess",
+        args.fastchess,
         "-engine", f"cmd=./engines/{engine1}", f"name={engine1}",
         "-engine", f"cmd=./engines/{engine2}", f"name={engine2}",
         "-openings", "file=UHO_2024_8mvs_+090_+099.pgn", "format=pgn", "order=random",
-        "-concurrency", str(8),
+        "-concurrency", str(args.concurrency),
         "-recover",
         "-each", f"tc={time}",
         "-rounds", str(games), "-repeat",
